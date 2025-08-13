@@ -69,7 +69,7 @@ class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     email: str
-    role: str = Field(..., regex="^(patient|doctor)$")
+    role: str = Field(..., pattern="^(patient|doctor)$")
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class Doctor(BaseModel):
