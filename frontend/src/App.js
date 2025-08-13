@@ -171,6 +171,19 @@ function App() {
     const plan = PLANES[planId];
     setPlanSeleccionado(plan);
     
+    // Agregar opción de demo para saltar el pago
+    const esDemo = window.confirm(
+      '¿Desea usar el modo DEMO para saltar el pago y ver la interfaz de doctores directamente?\n\n' +
+      'Presione "Aceptar" para DEMO o "Cancelar" para pago real con Stripe.'
+    );
+    
+    if (esDemo) {
+      // Modo demo - saltar directamente a doctores
+      setPagoExitoso(true);
+      setPantallaActual('doctores');
+      return;
+    }
+    
     try {
       // Crear sesión de pago con Stripe
       const response = await axios.post(`${API_BASE_URL}/api/payments/checkout/session`, {
