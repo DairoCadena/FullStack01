@@ -85,7 +85,7 @@ class Doctor(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
-    role: str = Field(..., regex="^(patient|doctor)$")
+    role: str = Field(..., pattern="^(patient|doctor)$")
 
 class LoginResponse(BaseModel):
     user: User
