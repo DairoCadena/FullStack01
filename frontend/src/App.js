@@ -1,111 +1,194 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import axios from 'axios';
 import './App.css';
 import { Button } from './components/ui/button';
-import { Card, CardContent } from './components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from './components/ui/avatar';
 import { Badge } from './components/ui/badge';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
-import { UserPlus, LogIn, Search, User, Settings, LogOut } from 'lucide-react';
+import { 
+  UserPlus, 
+  LogIn, 
+  Search, 
+  User, 
+  LogOut, 
+  Heart, 
+  Shield, 
+  Clock, 
+  Star,
+  Check,
+  Video,
+  FileText,
+  Stethoscope
+} from 'lucide-react';
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
-// Mock data for initial development
-const initialDoctors = [
+// Planes de suscripción
+const PLANES = {
+  basico: {
+    id: 'basico',
+    nombre: 'Plan Básico',
+    precio: 70.00,
+    moneda: 'USD',
+    descripcion: 'Consulta única sin compromiso',
+    caracteristicas: [
+      '1 video consulta orientación',
+      '1 receta digital',
+      'Sin suscripción requerida',
+      'Sin cláusula de permanencia'
+    ],
+    tipo: 'una_vez'
+  },
+  premium: {
+    id: 'premium',
+    nombre: 'Plan Premium',
+    precio: 39.99,
+    moneda: 'USD',
+    descripcion: 'Suscripción anual con beneficios completos',
+    caracteristicas: [
+      '3 video consultas orientación',
+      '1 receta digital',
+      'Suscripción anual requerida',
+      'Cláusula de permanencia mínima 1 año',
+      'Soporte prioritario'
+    ],
+    tipo: 'suscripcion'
+  }
+};
+
+// Mock data for doctors
+const doctoresIniciales = [
   {
     id: 1,
-    name: "Dr. Sarah Wilson",
-    specialty: "Cardiologist",
-    photo: "https://images.unsplash.com/photo-1612523138351-4643808db8f3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
-    isOnline: true
+    nombre: "Dra. María Elena Rodríguez",
+    especialidad: "Cardióloga",
+    foto: "https://images.unsplash.com/photo-1612523138351-4643808db8f3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
+    enLinea: true,
+    años_experiencia: 15
   },
   {
     id: 2,
-    name: "Dr. Michael Chen",
-    specialty: "Neurologist",
-    photo: "https://images.unsplash.com/photo-1615177393114-bd2917a4f74a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
-    isOnline: false
+    nombre: "Dr. Carlos Alberto Mendoza",
+    especialidad: "Neurólogo",
+    foto: "https://images.unsplash.com/photo-1615177393114-bd2917a4f74a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
+    enLinea: false,
+    años_experiencia: 12
   },
   {
     id: 3,
-    name: "Dr. Emily Rodriguez",
-    specialty: "Pediatrician",
-    photo: "https://images.pexels.com/photos/5214995/pexels-photo-5214995.jpeg",
-    isOnline: true
+    nombre: "Dra. Ana Sofía García",
+    especialidad: "Pediatra",
+    foto: "https://images.pexels.com/photos/5214995/pexels-photo-5214995.jpeg",
+    enLinea: true,
+    años_experiencia: 8
   },
   {
     id: 4,
-    name: "Dr. James Thompson",
-    specialty: "Dermatologist",
-    photo: "https://images.unsplash.com/photo-1666887360476-7eaa054d1abd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwzfHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
-    isOnline: true
+    nombre: "Dr. Miguel Ángel Torres",
+    especialidad: "Dermatólogo",
+    foto: "https://images.unsplash.com/photo-1666887360476-7eaa054d1abd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwzfHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
+    enLinea: true,
+    años_experiencia: 10
   },
   {
     id: 5,
-    name: "Dr. Lisa Anderson",
-    specialty: "Psychiatrist",
-    photo: "https://images.pexels.com/photos/4021775/pexels-photo-4021775.jpeg",
-    isOnline: false
+    nombre: "Dra. Isabel Fernández",
+    especialidad: "Psiquiatra",
+    foto: "https://images.pexels.com/photos/4021775/pexels-photo-4021775.jpeg",
+    enLinea: false,
+    años_experiencia: 18
   },
   {
     id: 6,
-    name: "Dr. Robert Kim",
-    specialty: "Orthopedic",
-    photo: "https://images.unsplash.com/photo-1666887360361-d4e8487f0026?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHw0fHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
-    isOnline: true
-  },
-  {
-    id: 7,
-    name: "Dr. Maria Garcia",
-    specialty: "General Medicine",
-    photo: "https://images.pexels.com/photos/33345143/pexels-photo-33345143.jpeg",
-    isOnline: false
-  },
-  {
-    id: 8,
-    name: "Dr. David Johnson",
-    specialty: "Emergency Medicine",
-    photo: "https://images.pexels.com/photos/33345140/pexels-photo-33345140.jpeg",
-    isOnline: true
+    nombre: "Dr. Roberto Silva",
+    especialidad: "Ortopedista",
+    foto: "https://images.unsplash.com/photo-1666887360361-d4e8487f0026?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHw0fHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
+    enLinea: true,
+    años_experiencia: 14
   }
 ];
 
 function App() {
-  const [user, setUser] = useState(null);
-  const [doctors, setDoctors] = useState(initialDoctors);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [usuario, setUsuario] = useState(null);
+  const [pantallaActual, setPantallaActual] = useState('login');
+  const [planSeleccionado, setPlanSeleccionado] = useState(null);
+  const [doctores, setDoctores] = useState(doctoresIniciales);
+  const [terminoBusqueda, setTerminoBusqueda] = useState('');
+  const [pagoExitoso, setPagoExitoso] = useState(false);
 
-  // Filter doctors based on search term
-  const filteredDoctors = doctors.filter(doctor => 
-    doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    doctor.specialty.toLowerCase().includes(searchTerm.toLowerCase())
+  // Efecto para verificar parámetros de URL (retorno de Stripe)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session_id');
+    
+    if (sessionId && usuario && planSeleccionado) {
+      verificarPagoStripe(sessionId);
+    }
+  }, []);
+
+  // Función para verificar el pago de Stripe
+  const verificarPagoStripe = async (sessionId) => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/payments/checkout/status/${sessionId}`);
+      if (response.data.payment_status === 'paid') {
+        setPagoExitoso(true);
+        setPantallaActual('doctores');
+      }
+    } catch (error) {
+      console.error('Error verificando pago:', error);
+    }
+  };
+
+  // Filtrar doctores
+  const doctoresFiltrados = doctores.filter(doctor => 
+    doctor.nombre.toLowerCase().includes(terminoBusqueda.toLowerCase()) ||
+    doctor.especialidad.toLowerCase().includes(terminoBusqueda.toLowerCase())
   );
 
-  const onlineDoctors = filteredDoctors.filter(doctor => doctor.isOnline);
-  const offlineDoctors = filteredDoctors.filter(doctor => !doctor.isOnline);
+  const doctoresEnLinea = doctoresFiltrados.filter(doctor => doctor.enLinea);
+  const doctoresDesconectados = doctoresFiltrados.filter(doctor => !doctor.enLinea);
 
-  // Mock login function
-  const handleLogin = (userData) => {
-    setUser(userData);
-    setIsLoginOpen(false);
+  const handleLogin = (datosUsuario) => {
+    setUsuario(datosUsuario);
+    setPantallaActual('planes');
   };
 
   const handleLogout = () => {
-    setUser(null);
+    setUsuario(null);
+    setPlanSeleccionado(null);
+    setPagoExitoso(false);
+    setPantallaActual('login');
+    // Limpiar URL
+    window.history.pushState({}, document.title, window.location.pathname);
   };
 
-  // Toggle doctor online status (for doctor users)
-  const toggleDoctorStatus = (doctorId) => {
-    setDoctors(prev => prev.map(doctor => 
-      doctor.id === doctorId 
-        ? { ...doctor, isOnline: !doctor.isOnline }
-        : doctor
-    ));
+  const seleccionarPlan = async (planId) => {
+    const plan = PLANES[planId];
+    setPlanSeleccionado(plan);
+    
+    try {
+      // Crear sesión de pago con Stripe
+      const response = await axios.post(`${API_BASE_URL}/api/payments/checkout/session`, {
+        plan_id: planId,
+        origin_url: window.location.origin
+      });
+      
+      // Redireccionar a Stripe
+      window.location.href = response.data.url;
+    } catch (error) {
+      console.error('Error al crear sesión de pago:', error);
+      alert('Error al procesar el pago. Por favor, intente de nuevo.');
+    }
+  };
+
+  const generarEnlaceJitsi = (doctorId) => {
+    const salaId = `docmedical-${doctorId}-${Date.now()}`;
+    return `https://meet.jit.si/${salaId}`;
   };
 
   return (
@@ -114,18 +197,20 @@ function App() {
         <Routes>
           <Route path="/" element={
             <MainApp 
-              user={user}
-              doctors={doctors}
-              filteredDoctors={filteredDoctors}
-              onlineDoctors={onlineDoctors}
-              offlineDoctors={offlineDoctors}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              isLoginOpen={isLoginOpen}
-              setIsLoginOpen={setIsLoginOpen}
+              usuario={usuario}
+              pantallaActual={pantallaActual}
+              setPantallaActual={setPantallaActual}
+              planSeleccionado={planSeleccionado}
+              doctores={doctores}
+              doctoresEnLinea={doctoresEnLinea}
+              doctoresDesconectados={doctoresDesconectados}
+              terminoBusqueda={terminoBusqueda}
+              setTerminoBusqueda={setTerminoBusqueda}
+              pagoExitoso={pagoExitoso}
               handleLogin={handleLogin}
               handleLogout={handleLogout}
-              toggleDoctorStatus={toggleDoctorStatus}
+              seleccionarPlan={seleccionarPlan}
+              generarEnlaceJitsi={generarEnlaceJitsi}
             />
           } />
         </Routes>
@@ -135,291 +220,465 @@ function App() {
 }
 
 function MainApp({ 
-  user, 
-  doctors, 
-  filteredDoctors, 
-  onlineDoctors, 
-  offlineDoctors, 
-  searchTerm, 
-  setSearchTerm, 
-  isLoginOpen, 
-  setIsLoginOpen, 
+  usuario, 
+  pantallaActual,
+  setPantallaActual,
+  planSeleccionado,
+  doctores,
+  doctoresEnLinea, 
+  doctoresDesconectados, 
+  terminoBusqueda, 
+  setTerminoBusqueda, 
+  pagoExitoso,
   handleLogin, 
   handleLogout,
-  toggleDoctorStatus 
+  seleccionarPlan,
+  generarEnlaceJitsi
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
       {/* Navigation Header */}
-      <nav className="bg-black/20 backdrop-blur-md border-b border-white/10 sticky top-0 z-50">
+      <nav className="bg-white/90 backdrop-blur-md border-b border-blue-100 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-4">
-              <h1 className="text-2xl font-bold text-white tracking-tight">
-                MediConnect
+            <div className="flex items-center space-x-3">
+              <div className="bg-blue-600 p-2 rounded-lg">
+                <Stethoscope className="h-6 w-6 text-white" />
+              </div>
+              <h1 className="text-2xl font-bold text-blue-900 tracking-tight">
+                DOC MEDICAL SERVICE
               </h1>
             </div>
             
             <div className="flex items-center space-x-4">
-              {user ? (
+              {usuario ? (
                 <div className="flex items-center space-x-4">
-                  <span className="text-white font-medium">
-                    {user.name} {user.role === 'doctor' && '(Doctor)'}
+                  <span className="text-blue-900 font-medium">
+                    {usuario.nombre}
                   </span>
                   <Button 
                     onClick={handleLogout}
                     variant="ghost" 
-                    className="text-white hover:bg-white/10"
+                    className="text-blue-900 hover:bg-blue-50"
                   >
                     <LogOut className="h-4 w-4 mr-2" />
-                    Logout
+                    Cerrar Sesión
                   </Button>
                 </div>
               ) : (
-                <Dialog open={isLoginOpen} onOpenChange={setIsLoginOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" className="text-white border-white/20 hover:bg-white/10">
-                      <LogIn className="h-4 w-4 mr-2" />
-                      Sign In
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="bg-slate-900 border-slate-700">
-                    <DialogHeader>
-                      <DialogTitle className="text-white">Sign In to MediConnect</DialogTitle>
-                    </DialogHeader>
-                    <LoginForm onLogin={handleLogin} />
-                  </DialogContent>
-                </Dialog>
+                <span className="text-blue-900 font-medium">
+                  Bienvenido a Doc Medical Service
+                </span>
               )}
             </div>
           </div>
         </div>
       </nav>
 
-      {/* Search Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="text-center mb-8">
-          <h2 className="text-4xl font-bold text-white mb-4">Find Your Doctor</h2>
-          <p className="text-slate-300 text-lg mb-6">Connect with healthcare professionals instantly</p>
-          
-          <div className="max-w-md mx-auto relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-5 w-5" />
-            <Input
-              type="text"
-              placeholder="Search doctors by name or specialty..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 bg-white/10 border-white/20 text-white placeholder-slate-400 focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
+      {/* Contenido principal basado en la pantalla actual */}
+      {pantallaActual === 'login' && (
+        <PantallaLogin onLogin={handleLogin} />
+      )}
 
-        {/* Online Doctors Section */}
-        {onlineDoctors.length > 0 && (
-          <div className="mb-12">
-            <div className="flex items-center mb-6">
-              <h3 className="text-2xl font-bold text-white mr-4">Available Now</h3>
-              <Badge variant="secondary" className="bg-green-500/20 text-green-400 border-green-500/30">
-                {onlineDoctors.length} doctors online
-              </Badge>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {onlineDoctors.map((doctor) => (
-                <DoctorCard 
-                  key={doctor.id} 
-                  doctor={doctor} 
-                  user={user}
-                  onToggleStatus={() => toggleDoctorStatus(doctor.id)}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+      {pantallaActual === 'planes' && (
+        <PantallaPlanes 
+          usuario={usuario}
+          seleccionarPlan={seleccionarPlan}
+        />
+      )}
 
-        {/* Offline Doctors Section */}
-        {offlineDoctors.length > 0 && (
-          <div>
-            <div className="flex items-center mb-6">
-              <h3 className="text-2xl font-bold text-white mr-4">Currently Offline</h3>
-              <Badge variant="secondary" className="bg-slate-500/20 text-slate-400 border-slate-500/30">
-                {offlineDoctors.length} doctors offline
-              </Badge>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {offlineDoctors.map((doctor) => (
-                <DoctorCard 
-                  key={doctor.id} 
-                  doctor={doctor} 
-                  user={user}
-                  onToggleStatus={() => toggleDoctorStatus(doctor.id)}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {filteredDoctors.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-slate-400 text-lg">No doctors found matching your search.</p>
-          </div>
-        )}
-      </div>
+      {pantallaActual === 'doctores' && (
+        <PantallaDoctores 
+          usuario={usuario}
+          planSeleccionado={planSeleccionado}
+          doctoresEnLinea={doctoresEnLinea}
+          doctoresDesconectados={doctoresDesconectados}
+          terminoBusqueda={terminoBusqueda}
+          setTerminoBusqueda={setTerminoBusqueda}
+          pagoExitoso={pagoExitoso}
+          generarEnlaceJitsi={generarEnlaceJitsi}
+        />
+      )}
     </div>
   );
 }
 
-function DoctorCard({ doctor, user, onToggleStatus }) {
-  const canToggleStatus = user && user.role === 'doctor' && user.id === doctor.id;
-
-  return (
-    <Card className="group bg-slate-800/50 border-slate-700/50 backdrop-blur-sm hover:bg-slate-700/50 transition-all duration-300 hover:scale-105 hover:shadow-2xl">
-      <CardContent className="p-6">
-        <div className="flex flex-col items-center text-center">
-          <div className="relative mb-4">
-            <Avatar className="h-24 w-24 ring-2 ring-slate-600 group-hover:ring-slate-500 transition-all">
-              <AvatarImage src={doctor.photo} alt={doctor.name} />
-              <AvatarFallback className="bg-slate-600 text-white text-lg">
-                {doctor.name.split(' ').map(n => n[0]).join('')}
-              </AvatarFallback>
-            </Avatar>
-            <div className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-2 border-slate-800 ${
-              doctor.isOnline ? 'bg-green-500' : 'bg-slate-500'
-            }`}></div>
-          </div>
-          
-          <h3 className="text-white font-semibold text-lg mb-1">{doctor.name}</h3>
-          <p className="text-slate-400 text-sm mb-3">{doctor.specialty}</p>
-          
-          <Badge 
-            variant={doctor.isOnline ? "default" : "secondary"}
-            className={`mb-3 ${
-              doctor.isOnline 
-                ? 'bg-green-500/20 text-green-400 border-green-500/30' 
-                : 'bg-slate-500/20 text-slate-400 border-slate-500/30'
-            }`}
-          >
-            {doctor.isOnline ? 'Online' : 'Offline'}
-          </Badge>
-
-          {canToggleStatus ? (
-            <Button 
-              onClick={onToggleStatus}
-              variant="outline"
-              size="sm"
-              className="w-full text-white border-slate-600 hover:bg-slate-700"
-            >
-              {doctor.isOnline ? 'Go Offline' : 'Go Online'}
-            </Button>
-          ) : (
-            <Button 
-              disabled={!doctor.isOnline}
-              variant={doctor.isOnline ? "default" : "secondary"}
-              size="sm"
-              className={`w-full ${
-                doctor.isOnline 
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white' 
-                  : 'bg-slate-600 text-slate-400 cursor-not-allowed'
-              }`}
-            >
-              {doctor.isOnline ? 'Connect' : 'Unavailable'}
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function LoginForm({ onLogin }) {
-  const [loginData, setLoginData] = useState({
+function PantallaLogin({ onLogin }) {
+  const [datosLogin, setDatosLogin] = useState({
     email: '',
     password: '',
-    role: 'patient'
+    nombre: ''
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // Mock login - in real app, this would call the backend
     const mockUser = {
       id: Math.random(),
-      name: loginData.role === 'doctor' ? 'Dr. John Doe' : 'Patient User',
-      email: loginData.email,
-      role: loginData.role
+      nombre: datosLogin.nombre || 'Usuario',
+      email: datosLogin.email
     };
     onLogin(mockUser);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <Tabs value={loginData.role} onValueChange={(value) => setLoginData({...loginData, role: value})}>
-        <TabsList className="grid w-full grid-cols-2 bg-slate-800">
-          <TabsTrigger value="patient" className="text-white data-[state=active]:bg-slate-700">
-            Patient
-          </TabsTrigger>
-          <TabsTrigger value="doctor" className="text-white data-[state=active]:bg-slate-700">
-            Doctor
-          </TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value="patient" className="space-y-4">
-          <div>
-            <Label htmlFor="email" className="text-white">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={loginData.email}
-              onChange={(e) => setLoginData({...loginData, email: e.target.value})}
-              className="bg-slate-800 border-slate-600 text-white"
-              placeholder="patient@example.com"
-              required
-            />
+    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8">
+        {/* Logo y título */}
+        <div className="text-center">
+          <div className="mx-auto h-24 w-24 bg-blue-600 rounded-full flex items-center justify-center mb-4">
+            <Stethoscope className="h-12 w-12 text-white" />
           </div>
-          <div>
-            <Label htmlFor="password" className="text-white">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={loginData.password}
-              onChange={(e) => setLoginData({...loginData, password: e.target.value})}
-              className="bg-slate-800 border-slate-600 text-white"
-              placeholder="Your password"
-              required
-            />
-          </div>
-        </TabsContent>
-        
-        <TabsContent value="doctor" className="space-y-4">
-          <div>
-            <Label htmlFor="doctor-email" className="text-white">Email</Label>
-            <Input
-              id="doctor-email"
-              type="email"
-              value={loginData.email}
-              onChange={(e) => setLoginData({...loginData, email: e.target.value})}
-              className="bg-slate-800 border-slate-600 text-white"
-              placeholder="doctor@example.com"
-              required
-            />
-          </div>
-          <div>
-            <Label htmlFor="doctor-password" className="text-white">Password</Label>
-            <Input
-              id="doctor-password"
-              type="password"
-              value={loginData.password}
-              onChange={(e) => setLoginData({...loginData, password: e.target.value})}
-              className="bg-slate-800 border-slate-600 text-white"
-              placeholder="Your password"
-              required
-            />
-          </div>
-        </TabsContent>
-      </Tabs>
+          <h2 className="text-3xl font-bold text-blue-900 mb-2">
+            Bienvenido a DOC MEDICAL SERVICE
+          </h2>
+          <p className="text-blue-600">
+            Conectamos a la comunidad latina con doctores profesionales
+          </p>
+        </div>
 
-      <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white">
-        Sign In as {loginData.role === 'doctor' ? 'Doctor' : 'Patient'}
-      </Button>
-    </form>
+        {/* Formulario de registro/login */}
+        <Card className="bg-white/80 backdrop-blur-sm border-blue-200">
+          <CardHeader>
+            <CardTitle className="text-center text-blue-900">
+              Crear Cuenta / Iniciar Sesión
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="nombre" className="text-blue-900">Nombre Completo</Label>
+                <Input
+                  id="nombre"
+                  type="text"
+                  value={datosLogin.nombre}
+                  onChange={(e) => setDatosLogin({...datosLogin, nombre: e.target.value})}
+                  className="border-blue-200 focus:ring-2 focus:ring-blue-500"
+                  placeholder="Su nombre completo"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="email" className="text-blue-900">Correo Electrónico</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={datosLogin.email}
+                  onChange={(e) => setDatosLogin({...datosLogin, email: e.target.value})}
+                  className="border-blue-200 focus:ring-2 focus:ring-blue-500"
+                  placeholder="su@email.com"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="password" className="text-blue-900">Contraseña</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={datosLogin.password}
+                  onChange={(e) => setDatosLogin({...datosLogin, password: e.target.value})}
+                  className="border-blue-200 focus:ring-2 focus:ring-blue-500"
+                  placeholder="Su contraseña"
+                  required
+                />
+              </div>
+
+              <Button 
+                type="submit" 
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                <UserPlus className="h-4 w-4 mr-2" />
+                Continuar
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Features destacadas */}
+        <div className="grid grid-cols-3 gap-4 mt-8">
+          <div className="text-center">
+            <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto flex items-center justify-center mb-2">
+              <Video className="h-6 w-6 text-blue-600" />
+            </div>
+            <p className="text-sm text-blue-900 font-medium">Video Consultas</p>
+          </div>
+          <div className="text-center">
+            <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto flex items-center justify-center mb-2">
+              <FileText className="h-6 w-6 text-blue-600" />
+            </div>
+            <p className="text-sm text-blue-900 font-medium">Recetas Digitales</p>
+          </div>
+          <div className="text-center">
+            <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto flex items-center justify-center mb-2">
+              <Clock className="h-6 w-6 text-blue-600" />
+            </div>
+            <p className="text-sm text-blue-900 font-medium">24/7 Disponible</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PantallaPlanes({ usuario, seleccionarPlan }) {
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="text-center mb-12">
+        <h2 className="text-4xl font-bold text-blue-900 mb-4">
+          Seleccione su Plan de Atención Médica
+        </h2>
+        <p className="text-xl text-blue-600 max-w-3xl mx-auto">
+          Ofrecemos planes flexibles diseñados para las necesidades de la comunidad latina. 
+          Consulte con doctores profesionales desde la comodidad de su hogar.
+        </p>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        {/* Plan Básico */}
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-xl transition-all duration-300 hover:scale-105">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-lg">
+            <div className="text-center">
+              <Shield className="h-12 w-12 text-blue-600 mx-auto mb-4" />
+              <CardTitle className="text-2xl text-blue-900 mb-2">
+                {PLANES.basico.nombre}
+              </CardTitle>
+              <div className="text-4xl font-bold text-blue-600 mb-2">
+                ${PLANES.basico.precio}
+                <span className="text-lg font-normal text-blue-500"> USD</span>
+              </div>
+              <p className="text-blue-600">{PLANES.basico.descripcion}</p>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            <ul className="space-y-4 mb-6">
+              {PLANES.basico.caracteristicas.map((caracteristica, index) => (
+                <li key={index} className="flex items-center">
+                  <Check className="h-5 w-5 text-green-500 mr-3 flex-shrink-0" />
+                  <span className="text-blue-900">{caracteristica}</span>
+                </li>
+              ))}
+            </ul>
+            <Button 
+              onClick={() => seleccionarPlan('basico')}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              Seleccionar Plan Básico
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Plan Premium */}
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-xl transition-all duration-300 hover:scale-105 relative">
+          <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+            <Badge className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-1">
+              MÁS POPULAR
+            </Badge>
+          </div>
+          <CardHeader className="bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-t-lg">
+            <div className="text-center">
+              <Star className="h-12 w-12 text-white mx-auto mb-4" />
+              <CardTitle className="text-2xl text-white mb-2">
+                {PLANES.premium.nombre}
+              </CardTitle>
+              <div className="text-4xl font-bold text-white mb-2">
+                ${PLANES.premium.precio}
+                <span className="text-lg font-normal text-blue-200"> USD/año</span>
+              </div>
+              <p className="text-blue-100">{PLANES.premium.descripcion}</p>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6">
+            <ul className="space-y-4 mb-6">
+              {PLANES.premium.caracteristicas.map((caracteristica, index) => (
+                <li key={index} className="flex items-center">
+                  <Check className="h-5 w-5 text-green-500 mr-3 flex-shrink-0" />
+                  <span className="text-blue-900">{caracteristica}</span>
+                </li>
+              ))}
+            </ul>
+            <Button 
+              onClick={() => seleccionarPlan('premium')}
+              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white"
+            >
+              Seleccionar Plan Premium
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="text-center mt-12">
+        <p className="text-blue-600">
+          Todos los pagos son seguros y procesados por Stripe. 
+          Sus datos están protegidos con encriptación de nivel bancario.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PantallaDoctores({ 
+  usuario, 
+  planSeleccionado,
+  doctoresEnLinea,
+  doctoresDesconectados,
+  terminoBusqueda,
+  setTerminoBusqueda,
+  pagoExitoso,
+  generarEnlaceJitsi
+}) {
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Mensaje de confirmación de pago */}
+      {pagoExitoso && planSeleccionado && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-8">
+          <div className="flex items-center">
+            <Check className="h-6 w-6 text-green-600 mr-3" />
+            <div>
+              <h3 className="text-green-800 font-semibold">
+                ¡Pago Exitoso! Bienvenido al {planSeleccionado.nombre}
+              </h3>
+              <p className="text-green-600">
+                Ahora puede seleccionar un doctor y comenzar su consulta médica.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Encabezado de búsqueda */}
+      <div className="text-center mb-8">
+        <h2 className="text-4xl font-bold text-blue-900 mb-4">
+          Encuentre su Doctor Ideal
+        </h2>
+        <p className="text-blue-600 text-lg mb-6">
+          Doctores profesionales disponibles para consulta inmediata
+        </p>
+        
+        <div className="max-w-md mx-auto relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-blue-400 h-5 w-5" />
+          <Input
+            type="text"
+            placeholder="Buscar por nombre o especialidad..."
+            value={terminoBusqueda}
+            onChange={(e) => setTerminoBusqueda(e.target.value)}
+            className="pl-10 border-blue-200 focus:ring-2 focus:ring-blue-500 bg-white"
+          />
+        </div>
+      </div>
+
+      {/* Doctores en línea */}
+      {doctoresEnLinea.length > 0 && (
+        <div className="mb-12">
+          <div className="flex items-center mb-6">
+            <h3 className="text-2xl font-bold text-blue-900 mr-4">
+              Disponibles Ahora
+            </h3>
+            <Badge className="bg-green-100 text-green-800 border-green-200">
+              {doctoresEnLinea.length} doctores en línea
+            </Badge>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {doctoresEnLinea.map((doctor) => (
+              <TarjetaDoctor 
+                key={doctor.id} 
+                doctor={doctor}
+                generarEnlaceJitsi={generarEnlaceJitsi}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Doctores desconectados */}
+      {doctoresDesconectados.length > 0 && (
+        <div>
+          <div className="flex items-center mb-6">
+            <h3 className="text-2xl font-bold text-blue-900 mr-4">
+              Actualmente No Disponibles
+            </h3>
+            <Badge className="bg-gray-100 text-gray-600 border-gray-200">
+              {doctoresDesconectados.length} doctores desconectados
+            </Badge>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {doctoresDesconectados.map((doctor) => (
+              <TarjetaDoctor 
+                key={doctor.id} 
+                doctor={doctor}
+                generarEnlaceJitsi={generarEnlaceJitsi}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {doctoresEnLinea.length === 0 && doctoresDesconectados.length === 0 && (
+        <div className="text-center py-12">
+          <p className="text-blue-500 text-lg">
+            No se encontraron doctores con su búsqueda.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TarjetaDoctor({ doctor, generarEnlaceJitsi }) {
+  const iniciarVideoConsulta = () => {
+    const enlaceJitsi = generarEnlaceJitsi(doctor.id);
+    window.open(enlaceJitsi, '_blank');
+  };
+
+  return (
+    <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-xl transition-all duration-300 hover:scale-105">
+      <CardContent className="p-6">
+        <div className="flex flex-col items-center text-center">
+          <div className="relative mb-4">
+            <Avatar className="h-24 w-24 ring-2 ring-blue-200">
+              <AvatarImage src={doctor.foto} alt={doctor.nombre} />
+              <AvatarFallback className="bg-blue-100 text-blue-600 text-lg">
+                {doctor.nombre.split(' ').map(n => n[0]).join('')}
+              </AvatarFallback>
+            </Avatar>
+            <div className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-2 border-white ${
+              doctor.enLinea ? 'bg-green-500' : 'bg-gray-400'
+            }`}></div>
+          </div>
+          
+          <h3 className="text-blue-900 font-semibold text-lg mb-1">
+            {doctor.nombre}
+          </h3>
+          <p className="text-blue-600 text-sm mb-2">
+            {doctor.especialidad}
+          </p>
+          <p className="text-blue-500 text-xs mb-3">
+            {doctor.años_experiencia} años de experiencia
+          </p>
+          
+          <Badge 
+            className={`mb-4 ${
+              doctor.enLinea 
+                ? 'bg-green-100 text-green-700 border-green-200' 
+                : 'bg-gray-100 text-gray-600 border-gray-200'
+            }`}
+          >
+            {doctor.enLinea ? 'En Línea' : 'No Disponible'}
+          </Badge>
+
+          <Button 
+            onClick={iniciarVideoConsulta}
+            disabled={!doctor.enLinea}
+            className={`w-full ${
+              doctor.enLinea 
+                ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+            }`}
+          >
+            <Video className="h-4 w-4 mr-2" />
+            {doctor.enLinea ? 'Iniciar Consulta' : 'No Disponible'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

@@ -1,8 +1,8 @@
-from fastapi import FastAPI, HTTPException, Depends, status
+from fastapi import FastAPI, HTTPException, Depends, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 import os
 from dotenv import load_dotenv
 import uuid
@@ -11,16 +11,44 @@ import json
 from motor.motor_asyncio import AsyncIOMotorClient
 import asyncio
 from contextlib import asynccontextmanager
+from emergentintegrations.payments.stripe.checkout import StripeCheckout, CheckoutSessionResponse, CheckoutStatusResponse, CheckoutSessionRequest
 
 load_dotenv()
 
 # Database connection
 MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-DATABASE_NAME = "mediconnect"
+DATABASE_NAME = "doc_medical_service"
+
+# Stripe configuration
+STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY')
 
 # Global database instance
 database = None
 db_client = None
+
+# Planes de suscripción definidos en el backend (seguridad)
+PLANES_MEDICOS = {
+    "basico": {
+        "id": "basico",
+        "nombre": "Plan Básico",
+        "precio": 70.00,
+        "moneda": "USD",
+        "descripcion": "Consulta única sin compromiso",
+        "video_consultas": 1,
+        "recetas_digitales": 1,
+        "tipo": "una_vez"
+    },
+    "premium": {
+        "id": "premium", 
+        "nombre": "Plan Premium",
+        "precio": 39.99,
+        "moneda": "USD",
+        "descripcion": "Suscripción anual con beneficios completos",
+        "video_consultas": 3,
+        "recetas_digitales": 1,
+        "tipo": "suscripcion_anual"
+    }
+}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -46,8 +74,8 @@ async def lifespan(app: FastAPI):
 
 # FastAPI app with lifespan
 app = FastAPI(
-    title="MediConnect API",
-    description="A telehealth platform API for connecting patients with doctors",
+    title="DOC MEDICAL SERVICE API",
+    description="API para plataforma de telemedicina enfocada en la comunidad latina",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -67,32 +95,46 @@ security = HTTPBearer(auto_error=False)
 # Pydantic models
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    name: str
+    nombre: str
     email: str
-    role: str = Field(..., pattern="^(patient|doctor)$")
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class Doctor(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    name: str
+    nombre: str
     email: str
-    specialty: str
-    photo: str
-    is_online: bool = False
+    especialidad: str
+    foto: str
+    en_linea: bool = False
+    años_experiencia: int = 5
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 class LoginRequest(BaseModel):
     email: str
     password: str
-    role: str = Field(..., pattern="^(patient|doctor)$")
+    nombre: str
 
 class LoginResponse(BaseModel):
-    user: User
+    usuario: User
     token: str = "mock_token_123"  # In real app, use proper JWT
 
-class DoctorStatusUpdate(BaseModel):
-    is_online: bool
+class PagoRequest(BaseModel):
+    plan_id: str
+    origin_url: str
+
+class PaymentTransaction(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    session_id: str
+    plan_id: str
+    usuario_email: Optional[str] = None
+    amount: float
+    currency: str
+    payment_status: str = "pending"
+    status: str = "initiated"
+    metadata: Dict[str, Any] = {}
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 # Sample data initialization
 async def initialize_sample_data():
@@ -104,81 +146,67 @@ async def initialize_sample_data():
             sample_doctors = [
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. Sarah Wilson",
-                    "email": "sarah.wilson@mediconnect.com",
-                    "specialty": "Cardiologist",
-                    "photo": "https://images.unsplash.com/photo-1612523138351-4643808db8f3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
-                    "is_online": True,
+                    "nombre": "Dra. María Elena Rodríguez",
+                    "email": "maria.rodriguez@docmedical.com",
+                    "especialidad": "Cardióloga",
+                    "foto": "https://images.unsplash.com/photo-1612523138351-4643808db8f3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHw0fHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
+                    "en_linea": True,
+                    "años_experiencia": 15,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 },
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. Michael Chen",
-                    "email": "michael.chen@mediconnect.com",
-                    "specialty": "Neurologist",
-                    "photo": "https://images.unsplash.com/photo-1615177393114-bd2917a4f74a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
-                    "is_online": False,
+                    "nombre": "Dr. Carlos Alberto Mendoza",
+                    "email": "carlos.mendoza@docmedical.com",
+                    "especialidad": "Neurólogo",
+                    "foto": "https://images.unsplash.com/photo-1615177393114-bd2917a4f74a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODF8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBkb2N0b3JzfGVufDB8fHx8MTc1NTA1NTkyM3ww&ixlib=rb-4.1.0&q=85",
+                    "en_linea": False,
+                    "años_experiencia": 12,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 },
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. Emily Rodriguez",
-                    "email": "emily.rodriguez@mediconnect.com",
-                    "specialty": "Pediatrician",
-                    "photo": "https://images.pexels.com/photos/5214995/pexels-photo-5214995.jpeg",
-                    "is_online": True,
+                    "nombre": "Dra. Ana Sofía García",
+                    "email": "ana.garcia@docmedical.com", 
+                    "especialidad": "Pediatra",
+                    "foto": "https://images.pexels.com/photos/5214995/pexels-photo-5214995.jpeg",
+                    "en_linea": True,
+                    "años_experiencia": 8,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 },
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. James Thompson",
-                    "email": "james.thompson@mediconnect.com",
-                    "specialty": "Dermatologist",
-                    "photo": "https://images.unsplash.com/photo-1666887360476-7eaa054d1abd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwzfHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
-                    "is_online": True,
+                    "nombre": "Dr. Miguel Ángel Torres",
+                    "email": "miguel.torres@docmedical.com",
+                    "especialidad": "Dermatólogo",
+                    "foto": "https://images.unsplash.com/photo-1666887360476-7eaa054d1abd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwzfHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
+                    "en_linea": True,
+                    "años_experiencia": 10,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 },
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. Lisa Anderson",
-                    "email": "lisa.anderson@mediconnect.com",
-                    "specialty": "Psychiatrist",
-                    "photo": "https://images.pexels.com/photos/4021775/pexels-photo-4021775.jpeg",
-                    "is_online": False,
+                    "nombre": "Dra. Isabel Fernández",
+                    "email": "isabel.fernandez@docmedical.com",
+                    "especialidad": "Psiquiatra",
+                    "foto": "https://images.pexels.com/photos/4021775/pexels-photo-4021775.jpeg",
+                    "en_linea": False,
+                    "años_experiencia": 18,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 },
                 {
                     "id": str(uuid.uuid4()),
-                    "name": "Dr. Robert Kim",
-                    "email": "robert.kim@mediconnect.com",
-                    "specialty": "Orthopedic",
-                    "photo": "https://images.unsplash.com/photo-1666887360361-d4e8487f0026?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHw0fHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
-                    "is_online": True,
-                    "created_at": datetime.utcnow(),
-                    "updated_at": datetime.utcnow()
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "name": "Dr. Maria Garcia",
-                    "email": "maria.garcia@mediconnect.com",
-                    "specialty": "General Medicine",
-                    "photo": "https://images.pexels.com/photos/33345143/pexels-photo-33345143.jpeg",
-                    "is_online": False,
-                    "created_at": datetime.utcnow(),
-                    "updated_at": datetime.utcnow()
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "name": "Dr. David Johnson",
-                    "email": "david.johnson@mediconnect.com",
-                    "specialty": "Emergency Medicine",
-                    "photo": "https://images.pexels.com/photos/33345140/pexels-photo-33345140.jpeg",
-                    "is_online": True,
+                    "nombre": "Dr. Roberto Silva",
+                    "email": "roberto.silva@docmedical.com",
+                    "especialidad": "Ortopedista",
+                    "foto": "https://images.unsplash.com/photo-1666887360361-d4e8487f0026?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHw0fHxtZWRpY2FsJTIwcHJvZmVzc2lvbmFsc3xlbnwwfHx8fDE3NTUwMjg4Nzh8MA&ixlib=rb-4.1.0&q=85",
+                    "en_linea": True,
+                    "años_experiencia": 14,
                     "created_at": datetime.utcnow(),
                     "updated_at": datetime.utcnow()
                 }
@@ -193,7 +221,7 @@ async def initialize_sample_data():
 
 @app.get("/")
 async def root():
-    return {"message": "MediConnect API is running", "status": "healthy"}
+    return {"message": "DOC MEDICAL SERVICE API is running", "status": "healthy"}
 
 @app.get("/api/health")
 async def health_check():
@@ -203,6 +231,7 @@ async def health_check():
         return {
             "status": "healthy",
             "database": "connected",
+            "service": "DOC MEDICAL SERVICE",
             "timestamp": datetime.utcnow()
         }
     except Exception as e:
@@ -216,21 +245,17 @@ async def health_check():
 @app.post("/api/auth/login", response_model=LoginResponse)
 async def login(login_data: LoginRequest):
     """
-    Mock login endpoint. In a real application, this would:
-    1. Validate credentials against the database
-    2. Generate a proper JWT token
-    3. Return user information
+    Mock login endpoint for DOC MEDICAL SERVICE
     """
     try:
         # For demo purposes, create a mock user based on login data
         mock_user = User(
-            name=f"{'Dr. ' if login_data.role == 'doctor' else ''}Mock User",
-            email=login_data.email,
-            role=login_data.role
+            nombre=login_data.nombre,
+            email=login_data.email
         )
         
         return LoginResponse(
-            user=mock_user,
+            usuario=mock_user,
             token="mock_token_123"
         )
     except Exception as e:
@@ -248,8 +273,8 @@ async def get_doctors(search: Optional[str] = None):
         if search:
             query = {
                 "$or": [
-                    {"name": {"$regex": search, "$options": "i"}},
-                    {"specialty": {"$regex": search, "$options": "i"}}
+                    {"nombre": {"$regex": search, "$options": "i"}},
+                    {"especialidad": {"$regex": search, "$options": "i"}}
                 ]
             }
         
@@ -260,11 +285,12 @@ async def get_doctors(search: Optional[str] = None):
         for doctor in doctors:
             formatted_doctor = {
                 "id": doctor["id"],
-                "name": doctor["name"],
+                "nombre": doctor["nombre"],
                 "email": doctor["email"],
-                "specialty": doctor["specialty"],
-                "photo": doctor["photo"],
-                "isOnline": doctor["is_online"],
+                "especialidad": doctor["especialidad"],
+                "foto": doctor["foto"],
+                "enLinea": doctor["en_linea"],
+                "años_experiencia": doctor["años_experiencia"],
                 "created_at": doctor["created_at"],
                 "updated_at": doctor["updated_at"]
             }
@@ -277,109 +303,168 @@ async def get_doctors(search: Optional[str] = None):
             detail=f"Failed to fetch doctors: {str(e)}"
         )
 
-@app.get("/api/doctors/online", response_model=List[dict])
-async def get_online_doctors():
-    """Get only online doctors"""
-    try:
-        doctors = await database.doctors.find({"is_online": True}).to_list(None)
-        
-        formatted_doctors = []
-        for doctor in doctors:
-            formatted_doctor = {
-                "id": doctor["id"],
-                "name": doctor["name"],
-                "email": doctor["email"],
-                "specialty": doctor["specialty"],
-                "photo": doctor["photo"],
-                "isOnline": doctor["is_online"],
-                "created_at": doctor["created_at"],
-                "updated_at": doctor["updated_at"]
-            }
-            formatted_doctors.append(formatted_doctor)
-        
-        return formatted_doctors
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch online doctors: {str(e)}"
-        )
+@app.get("/api/planes")
+async def get_planes():
+    """Get available medical plans"""
+    return PLANES_MEDICOS
 
-@app.get("/api/doctors/{doctor_id}", response_model=dict)
-async def get_doctor(doctor_id: str):
-    """Get a specific doctor by ID"""
+@app.post("/api/payments/checkout/session")
+async def create_checkout_session(pago_request: PagoRequest):
+    """Create Stripe checkout session for medical plan payment"""
     try:
-        doctor = await database.doctors.find_one({"id": doctor_id})
-        
-        if not doctor:
+        # Validate plan exists
+        if pago_request.plan_id not in PLANES_MEDICOS:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Doctor not found"
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Plan médico no válido"
             )
         
-        formatted_doctor = {
-            "id": doctor["id"],
-            "name": doctor["name"],
-            "email": doctor["email"],
-            "specialty": doctor["specialty"],
-            "photo": doctor["photo"],
-            "isOnline": doctor["is_online"],
-            "created_at": doctor["created_at"],
-            "updated_at": doctor["updated_at"]
+        # Get plan details (amount from backend only - security)
+        plan = PLANES_MEDICOS[pago_request.plan_id]
+        amount = plan["precio"]  # Fixed amount from server
+        currency = plan["moneda"].lower()
+        
+        # Create success and cancel URLs
+        success_url = f"{pago_request.origin_url}/?session_id={{CHECKOUT_SESSION_ID}}"
+        cancel_url = f"{pago_request.origin_url}/"
+        
+        # Metadata for tracking
+        metadata = {
+            "plan_id": pago_request.plan_id,
+            "plan_nombre": plan["nombre"],
+            "service": "doc_medical_service"
         }
         
-        return formatted_doctor
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch doctor: {str(e)}"
-        )
-
-@app.put("/api/doctors/{doctor_id}/status")
-async def update_doctor_status(doctor_id: str, status_update: DoctorStatusUpdate):
-    """Update doctor's online/offline status"""
-    try:
-        result = await database.doctors.update_one(
-            {"id": doctor_id},
-            {
-                "$set": {
-                    "is_online": status_update.is_online,
-                    "updated_at": datetime.utcnow()
-                }
-            }
+        # Initialize Stripe checkout
+        host_url = pago_request.origin_url
+        webhook_url = f"{host_url}/api/webhook/stripe"
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
+        
+        # Create checkout session request
+        checkout_request = CheckoutSessionRequest(
+            amount=amount,
+            currency=currency,
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata=metadata
         )
         
-        if result.matched_count == 0:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Doctor not found"
-            )
+        # Create session with Stripe
+        session: CheckoutSessionResponse = await stripe_checkout.create_checkout_session(checkout_request)
         
-        # Get updated doctor
-        doctor = await database.doctors.find_one({"id": doctor_id})
-        
-        formatted_doctor = {
-            "id": doctor["id"],
-            "name": doctor["name"],
-            "email": doctor["email"],
-            "specialty": doctor["specialty"],
-            "photo": doctor["photo"],
-            "isOnline": doctor["is_online"],
-            "created_at": doctor["created_at"],
-            "updated_at": doctor["updated_at"]
+        # Store transaction in database BEFORE redirect
+        payment_transaction = {
+            "id": str(uuid.uuid4()),
+            "session_id": session.session_id,
+            "plan_id": pago_request.plan_id,
+            "amount": amount,
+            "currency": currency,
+            "payment_status": "pending",
+            "status": "initiated",
+            "metadata": metadata,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
         }
+        
+        await database.payment_transactions.insert_one(payment_transaction)
         
         return {
-            "message": f"Doctor status updated to {'online' if status_update.is_online else 'offline'}",
-            "doctor": formatted_doctor
+            "url": session.url,
+            "session_id": session.session_id,
+            "plan": plan
         }
+        
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update doctor status: {str(e)}"
+            detail=f"Failed to create checkout session: {str(e)}"
+        )
+
+@app.get("/api/payments/checkout/status/{session_id}")
+async def get_checkout_status(session_id: str):
+    """Get payment status from Stripe and update database"""
+    try:
+        # Initialize Stripe checkout
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+        
+        # Get status from Stripe
+        checkout_status: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
+        
+        # Find transaction in database
+        transaction = await database.payment_transactions.find_one({"session_id": session_id})
+        
+        if not transaction:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Transacción no encontrada"
+            )
+        
+        # Update transaction status if different
+        if (transaction["payment_status"] != checkout_status.payment_status or 
+            transaction["status"] != checkout_status.status):
+            
+            await database.payment_transactions.update_one(
+                {"session_id": session_id},
+                {
+                    "$set": {
+                        "payment_status": checkout_status.payment_status,
+                        "status": checkout_status.status,
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+        
+        return {
+            "session_id": session_id,
+            "status": checkout_status.status,
+            "payment_status": checkout_status.payment_status,
+            "amount_total": checkout_status.amount_total,
+            "currency": checkout_status.currency,
+            "metadata": checkout_status.metadata
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get checkout status: {str(e)}"
+        )
+
+@app.post("/api/webhook/stripe")
+async def handle_stripe_webhook(request: Request):
+    """Handle Stripe webhook events"""
+    try:
+        body = await request.body()
+        stripe_signature = request.headers.get("Stripe-Signature")
+        
+        # Initialize Stripe checkout
+        stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url="")
+        
+        # Handle webhook
+        webhook_response = await stripe_checkout.handle_webhook(body, stripe_signature)
+        
+        # Update transaction in database based on webhook
+        if webhook_response.session_id:
+            await database.payment_transactions.update_one(
+                {"session_id": webhook_response.session_id},
+                {
+                    "$set": {
+                        "payment_status": webhook_response.payment_status,
+                        "status": "completed" if webhook_response.payment_status == "paid" else "failed",
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+        
+        return {"status": "success", "event_id": webhook_response.event_id}
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Webhook failed: {str(e)}"
         )
 
 @app.get("/api/stats")
@@ -387,13 +472,20 @@ async def get_stats():
     """Get platform statistics"""
     try:
         total_doctors = await database.doctors.count_documents({})
-        online_doctors = await database.doctors.count_documents({"is_online": True})
+        online_doctors = await database.doctors.count_documents({"en_linea": True})
         offline_doctors = total_doctors - online_doctors
+        
+        # Payment statistics
+        total_payments = await database.payment_transactions.count_documents({})
+        successful_payments = await database.payment_transactions.count_documents({"payment_status": "paid"})
         
         return {
             "total_doctors": total_doctors,
             "online_doctors": online_doctors,
             "offline_doctors": offline_doctors,
+            "total_payments": total_payments,
+            "successful_payments": successful_payments,
+            "service": "DOC MEDICAL SERVICE",
             "timestamp": datetime.utcnow()
         }
     except Exception as e:
