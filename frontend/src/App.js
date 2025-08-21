@@ -477,9 +477,20 @@ function PantallaPlanes({ usuario, seleccionarPlan }) {
             </ul>
             <Button 
               onClick={() => seleccionarPlan('basico')}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white mb-2"
             >
               Seleccionar Plan Básico
+            </Button>
+            <Button 
+              onClick={() => {
+                setPlanSeleccionado(PLANES.basico);
+                setPagoExitoso(true);
+                setPantallaActual('doctores');
+              }}
+              variant="outline"
+              className="w-full text-blue-600 border-blue-600 hover:bg-blue-50"
+            >
+              🎯 DEMO - Ver Doctores Directamente
             </Button>
           </CardContent>
         </Card>
