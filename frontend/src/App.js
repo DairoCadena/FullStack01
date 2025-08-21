@@ -299,6 +299,10 @@ function MainApp({
         <PantallaPlanes 
           usuario={usuario}
           seleccionarPlan={seleccionarPlan}
+          setPlanSeleccionado={setPlanSeleccionado}
+          setPagoExitoso={setPagoExitoso}
+          setPantallaActual={setPantallaActual}
+          PLANES={PLANES}
         />
       )}
 
