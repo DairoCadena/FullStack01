@@ -34,7 +34,7 @@ PLANES_MEDICOS = {
         "precio": 70.00,
         "moneda": "USD",
         "descripcion": "Consulta única sin compromiso",
-        "video_consultas": 1,
+        "video_orientaciones": 1,
         "recetas_digitales": 1,
         "tipo": "una_vez"
     },
@@ -43,10 +43,10 @@ PLANES_MEDICOS = {
         "nombre": "Plan Premium",
         "precio": 39.99,
         "moneda": "USD",
-        "descripcion": "Suscripción anual con beneficios completos",
-        "video_consultas": 3,
+        "descripcion": "Suscripción mensual con beneficios completos",
+        "video_orientaciones": 3,
         "recetas_digitales": 1,
-        "tipo": "suscripcion_anual"
+        "tipo": "suscripcion_mensual"
     }
 }
 
