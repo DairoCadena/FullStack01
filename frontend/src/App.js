@@ -524,10 +524,15 @@ function PantallaPlanes({ usuario, seleccionarPlan }) {
       </div>
 
       <div className="text-center mt-12">
-        <p className="text-blue-600">
+        <p className="text-blue-600 mb-4">
           Todos los pagos son seguros y procesados por Stripe. 
           Sus datos están protegidos con encriptación de nivel bancario.
         </p>
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 max-w-4xl mx-auto">
+          <p className="text-blue-800 text-sm">
+            📌 <strong>Aviso importante:</strong> nuestras video orientaciones son de carácter informativo y de acompañamiento. No reemplazan la atención médica presencial ni las urgencias. Ante una emergencia, llama al 911 o acude al centro de salud más cercano.
+          </p>
+        </div>
       </div>
     </div>
   );
