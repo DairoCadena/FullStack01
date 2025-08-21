@@ -418,7 +418,7 @@ function PantallaLogin({ onLogin }) {
             <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto flex items-center justify-center mb-2">
               <Video className="h-6 w-6 text-blue-600" />
             </div>
-            <p className="text-sm text-blue-900 font-medium">Video Consultas</p>
+            <p className="text-sm text-blue-900 font-medium">Video Orientaciones</p>
           </div>
           <div className="text-center">
             <div className="bg-blue-100 p-3 rounded-full w-12 h-12 mx-auto flex items-center justify-center mb-2">
