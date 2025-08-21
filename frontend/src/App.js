@@ -499,7 +499,7 @@ function PantallaPlanes({ usuario, seleccionarPlan }) {
               </CardTitle>
               <div className="text-4xl font-bold text-white mb-2">
                 ${PLANES.premium.precio}
-                <span className="text-lg font-normal text-blue-200"> USD/año</span>
+                <span className="text-lg font-normal text-blue-200"> USD/mes</span>
               </div>
               <p className="text-blue-100">{PLANES.premium.descripcion}</p>
             </div>
