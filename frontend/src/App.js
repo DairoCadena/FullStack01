@@ -214,12 +214,14 @@ function App() {
               pantallaActual={pantallaActual}
               setPantallaActual={setPantallaActual}
               planSeleccionado={planSeleccionado}
+              setPlanSeleccionado={setPlanSeleccionado}
               doctores={doctores}
               doctoresEnLinea={doctoresEnLinea}
               doctoresDesconectados={doctoresDesconectados}
               terminoBusqueda={terminoBusqueda}
               setTerminoBusqueda={setTerminoBusqueda}
               pagoExitoso={pagoExitoso}
+              setPagoExitoso={setPagoExitoso}
               handleLogin={handleLogin}
               handleLogout={handleLogout}
               seleccionarPlan={seleccionarPlan}
