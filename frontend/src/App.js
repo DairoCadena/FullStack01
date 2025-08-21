@@ -534,9 +534,20 @@ function PantallaPlanes({ usuario, seleccionarPlan, setPlanSeleccionado, setPago
             </ul>
             <Button 
               onClick={() => seleccionarPlan('premium')}
-              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white"
+              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white mb-2"
             >
               Seleccionar Plan Premium
+            </Button>
+            <Button 
+              onClick={() => {
+                setPlanSeleccionado(PLANES.premium);
+                setPagoExitoso(true);
+                setPantallaActual('doctores');
+              }}
+              variant="outline"
+              className="w-full text-blue-600 border-blue-600 hover:bg-blue-50"
+            >
+              🎯 DEMO - Ver Doctores Directamente
             </Button>
           </CardContent>
         </Card>
