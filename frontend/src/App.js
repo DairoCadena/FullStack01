@@ -340,8 +340,12 @@ function PantallaLogin({ onLogin }) {
       <div className="max-w-md w-full space-y-8">
         {/* Logo y título */}
         <div className="text-center">
-          <div className="mx-auto h-24 w-24 bg-blue-600 rounded-full flex items-center justify-center mb-4">
-            <Stethoscope className="h-12 w-12 text-white" />
+          <div className="mx-auto h-32 w-32 bg-blue-900 rounded-full flex items-center justify-center mb-4 overflow-hidden">
+            <img 
+              src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+              alt="DOC" 
+              className="h-24 w-auto"
+            />
           </div>
           <h2 className="text-3xl font-bold text-blue-900 mb-2">
             Bienvenido a DOC MEDICAL SERVICE
