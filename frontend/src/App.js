@@ -446,8 +446,7 @@ function PantallaPlanes({ usuario, seleccionarPlan }) {
           Seleccione su Plan de Atención Médica
         </h2>
         <p className="text-xl text-blue-600 max-w-3xl mx-auto">
-          Ofrecemos planes flexibles diseñados para las necesidades de la comunidad latina. 
-          Consulte con doctores profesionales desde la comodidad de su hogar.
+          Aquí encontrarás un equipo listo para brindarte orientación personalizada, cercana y en tu idioma, para que tomes decisiones más seguras sobre tu salud y la de tu familia. Siempre tendrás a alguien de confianza para escucharte y guiarte. 💙
         </p>
       </div>
 
