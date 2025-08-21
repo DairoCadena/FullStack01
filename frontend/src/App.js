@@ -37,7 +37,7 @@ const PLANES = {
     moneda: 'USD',
     descripcion: 'Consulta única sin compromiso',
     caracteristicas: [
-      '1 video consulta orientación',
+      '1 video orientación',
       '1 receta digital',
       'Sin suscripción requerida',
       'Sin cláusula de permanencia'
@@ -49,12 +49,12 @@ const PLANES = {
     nombre: 'Plan Premium',
     precio: 39.99,
     moneda: 'USD',
-    descripcion: 'Suscripción anual con beneficios completos',
+    descripcion: 'Suscripción mensual con beneficios completos',
     caracteristicas: [
-      '3 video consultas orientación',
+      '3 video orientaciones',
       '1 receta digital',
-      'Suscripción anual requerida',
-      'Cláusula de permanencia mínima 1 año',
+      'Suscripción mensual requerida',
+      'Disfruta de tu plan durante 12 meses garantizados ✔️',
       'Soporte prioritario'
     ],
     tipo: 'suscripcion'
