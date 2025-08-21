@@ -255,11 +255,13 @@ function MainApp({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
-              <div className="bg-blue-600 p-2 rounded-lg">
-                <Stethoscope className="h-6 w-6 text-white" />
-              </div>
+              <img 
+                src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+                alt="DOC" 
+                className="h-10 w-auto"
+              />
               <h1 className="text-2xl font-bold text-blue-900 tracking-tight">
-                DOC MEDICAL SERVICE
+                MEDICAL SERVICE
               </h1>
             </div>
             
