@@ -1737,9 +1737,9 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
             </CardHeader>
             <CardContent>
               <div className="text-center">
-                <p className="text-3xl font-bold text-blue-600 mb-2">0</p>
+                <p className="text-3xl font-bold text-blue-600 mb-2">{acceptedAppointments.length}</p>
                 <p className="text-sm text-blue-500">
-                  {doctorProfile?.available ? 'Listo para recibir citas' : 'Actívate para recibir citas'}
+                  {doctorProfile?.available ? 'Citas confirmadas' : 'Actívate para recibir citas'}
                 </p>
               </div>
             </CardContent>
@@ -1756,8 +1756,10 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
               </CardHeader>
               <CardContent>
                 <div className="text-center">
-                  <p className="text-3xl font-bold text-green-600 mb-2">0</p>
-                  <p className="text-sm text-green-500">Esperando pacientes</p>
+                  <p className="text-3xl font-bold text-green-600 mb-2">{pendingAppointments.length}</p>
+                  <p className="text-sm text-green-500">
+                    {pendingAppointments.length > 0 ? 'Pacientes esperando' : 'Sin solicitudes'}
+                  </p>
                 </div>
               </CardContent>
             </Card>
@@ -1801,6 +1803,54 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
             </CardContent>
           </Card>
         </div>
+
+        {/* Citas Aceptadas - Solo si hay alguna */}
+        {acceptedAppointments.length > 0 && (
+          <div className="mb-8">
+            <h3 className="text-2xl font-bold text-blue-900 mb-6">Citas Confirmadas</h3>
+            <div className="grid gap-4">
+              {acceptedAppointments.map((appointment) => (
+                <Card key={appointment.id} className="bg-white/90 backdrop-blur-sm border-blue-200">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4">
+                        <div className="bg-blue-100 rounded-full w-12 h-12 flex items-center justify-center">
+                          <User className="h-6 w-6 text-blue-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-blue-900">
+                            {appointment.patient_name.split(' ')[0]} {appointment.patient_name.split(' ')[1]?.[0]}***
+                          </h4>
+                          <p className="text-blue-600 text-sm">{appointment.reason}</p>
+                          <p className="text-blue-500 text-xs">
+                            {appointment.language} • {appointment.estimated_duration} min
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex space-x-3">
+                        <Button
+                          onClick={() => startVideoCall(appointment.jitsi_room)}
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                        >
+                          <Video className="h-4 w-4 mr-2" />
+                          Iniciar Video
+                        </Button>
+                        <Button
+                          onClick={() => handleShowPatientHistory(appointment.patient_id)}
+                          variant="outline"
+                          className="text-blue-600 border-blue-600 hover:bg-blue-50"
+                        >
+                          <FileText className="h-4 w-4 mr-2" />
+                          Historial
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Accesos Rápidos */}
         <div className="mb-8">
