@@ -323,6 +323,15 @@ function MainApp({
             </div>
             
             <div className="flex items-center space-x-4">
+              <Button 
+                onClick={handleSoyMedico}
+                variant="outline"
+                className="text-blue-600 border-blue-600 hover:bg-blue-50"
+              >
+                <Stethoscope className="h-4 w-4 mr-2" />
+                Soy médico
+              </Button>
+              
               {usuario ? (
                 <div className="flex items-center space-x-4">
                   <span className="text-blue-900 font-medium">
