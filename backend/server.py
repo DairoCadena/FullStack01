@@ -212,6 +212,29 @@ async def send_prescription(prescription_id: str, method: str = "email"):
         "prescription_id": prescription_id
     }
 
+# Development endpoints - Create test data
+@api_router.post("/dev/create-test-appointment")
+async def create_test_appointment():
+    """Create a test appointment for development purposes"""
+    test_appointment = Appointment(
+        patient_id="patient-123",
+        doctor_id="doctor-456",
+        start_at=datetime.now(),
+        end_at=datetime.now().replace(hour=datetime.now().hour + 1),
+        status="scheduled"
+    )
+    
+    appointment_dict = test_appointment.dict()
+    appointment_dict["patient_name"] = "Juan Pérez"  # Add mock patient name
+    
+    await db.appointments.insert_one(appointment_dict)
+    return {
+        "success": True,
+        "appointment": appointment_dict,
+        "message": "Test appointment created",
+        "url": f"/doctor/citas/{test_appointment.id}"
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
