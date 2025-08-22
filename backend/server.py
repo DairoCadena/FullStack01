@@ -249,10 +249,18 @@ async def login(login_data: LoginRequest):
     Mock login endpoint for DOC MEDICAL SERVICE
     """
     try:
+        # Determine role based on email domain or name patterns
+        role = "patient"  # default
+        if "doctor" in login_data.nombre.lower() or "dr." in login_data.nombre.lower() or "dra." in login_data.nombre.lower():
+            role = "doctor"
+        elif "admin" in login_data.email.lower():
+            role = "admin"
+        
         # For demo purposes, create a mock user based on login data
         mock_user = User(
             nombre=login_data.nombre,
-            email=login_data.email
+            email=login_data.email,
+            role=role
         )
         
         return LoginResponse(
