@@ -1070,6 +1070,22 @@ async def create_appointment(
         
         # Create appointment
         now = datetime.utcnow()
+        start_time = now
+        end_time = start_time.replace(minute=start_time.minute + estimated_duration)
+        
+        # Check for overlaps before creating
+        has_overlap = await check_appointment_overlap(
+            assigned_doctor["user_id"],
+            start_time,
+            end_time
+        )
+        
+        if has_overlap:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El doctor tiene conflictos de horario en este momento"
+            )
+        
         appointment_data = {
             "id": str(uuid.uuid4()),
             "patient_id": str(uuid.uuid4()),  # Mock patient ID
@@ -1078,8 +1094,8 @@ async def create_appointment(
             "reason": reason,
             "language": language,
             "estimated_duration": estimated_duration,
-            "start_at": now,
-            "end_at": now.replace(minute=now.minute + estimated_duration),
+            "start_at": start_time,
+            "end_at": end_time,
             "status": "pending",
             "created_at": now,
             "updated_at": now
@@ -1099,6 +1115,328 @@ async def create_appointment(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error creando cita: {str(e)}"
+        )
+
+# Helper function to check appointment overlaps
+async def check_appointment_overlap(doctor_id: str, start_at: datetime, end_at: datetime) -> bool:
+    """Check if appointment overlaps with existing appointments or blocks"""
+    
+    # Check existing appointments
+    existing_appointments = await database.appointments.find({
+        "doctor_id": doctor_id,
+        "status": {"$in": ["accepted", "in_progress"]},
+        "$or": [
+            {
+                "start_at": {"$lt": end_at},
+                "end_at": {"$gt": start_at}
+            }
+        ]
+    }).to_list(None)
+    
+    if existing_appointments:
+        return True
+    
+    # Check doctor blocks
+    existing_blocks = await database.doctor_blocks.find({
+        "doctor_id": doctor_id,
+        "$or": [
+            {
+                "start_at": {"$lt": end_at},
+                "end_at": {"$gt": start_at}
+            }
+        ]
+    }).to_list(None)
+    
+    return len(existing_blocks) > 0
+
+@app.get("/api/doctor/agenda/{doctor_id}")
+async def get_doctor_agenda(doctor_id: str, week_start: str = None):
+    """Get doctor's weekly agenda"""
+    try:
+        # Parse week start date
+        if week_start:
+            week_start_date = datetime.fromisoformat(week_start.replace('Z', '+00:00'))
+        else:
+            # Default to current week
+            today = datetime.utcnow()
+            days_since_monday = today.weekday()
+            week_start_date = today - timedelta(days=days_since_monday)
+            week_start_date = week_start_date.replace(hour=0, minute=0, second=0, microsecond=0)
+        
+        week_end_date = week_start_date + timedelta(days=7)
+        
+        # Get appointments for the week
+        appointments = await database.appointments.find({
+            "doctor_id": doctor_id,
+            "status": {"$in": ["accepted", "in_progress", "done"]},
+            "start_at": {"$gte": week_start_date, "$lt": week_end_date}
+        }).sort("start_at", 1).to_list(None)
+        
+        # Get blocks for the week
+        blocks = await database.doctor_blocks.find({
+            "doctor_id": doctor_id,
+            "start_at": {"$gte": week_start_date, "$lt": week_end_date}
+        }).sort("start_at", 1).to_list(None)
+        
+        # Format response
+        formatted_appointments = []
+        for apt in appointments:
+            formatted_appointments.append({
+                "id": apt["id"],
+                "patient_name": apt["patient_name"],
+                "reason": apt["reason"],
+                "language": apt["language"],
+                "start_at": apt["start_at"],
+                "end_at": apt["end_at"],
+                "status": apt["status"],
+                "type": "appointment"
+            })
+        
+        formatted_blocks = []
+        for block in blocks:
+            formatted_blocks.append({
+                "id": block["id"],
+                "reason": block["reason"],
+                "start_at": block["start_at"],
+                "end_at": block["end_at"],
+                "type": "block"
+            })
+        
+        return {
+            "week_start": week_start_date,
+            "week_end": week_end_date,
+            "appointments": formatted_appointments,
+            "blocks": formatted_blocks
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo agenda: {str(e)}"
+        )
+
+@app.post("/api/doctor/blocks/{doctor_id}")
+async def create_doctor_block(doctor_id: str, block_data: BlockHorario):
+    """Create a time block for doctor"""
+    try:
+        # Check if block overlaps with existing appointments
+        has_overlap = await check_appointment_overlap(
+            doctor_id,
+            block_data.start_at,
+            block_data.end_at
+        )
+        
+        if has_overlap:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El bloqueo se solapa con citas existentes"
+            )
+        
+        block_doc = {
+            "id": str(uuid.uuid4()),
+            "doctor_id": doctor_id,
+            "start_at": block_data.start_at,
+            "end_at": block_data.end_at,
+            "reason": block_data.reason,
+            "created_at": datetime.utcnow()
+        }
+        
+        await database.doctor_blocks.insert_one(block_doc)
+        
+        return {
+            "message": "Horario bloqueado exitosamente",
+            "block_id": block_doc["id"]
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error creando bloqueo: {str(e)}"
+        )
+
+@app.delete("/api/doctor/blocks/{doctor_id}")
+async def clear_all_doctor_blocks(doctor_id: str):
+    """Clear all time blocks for doctor"""
+    try:
+        result = await database.doctor_blocks.delete_many({"doctor_id": doctor_id})
+        
+        return {
+            "message": f"Se eliminaron {result.deleted_count} bloqueos",
+            "deleted_count": result.deleted_count
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error eliminando bloqueos: {str(e)}"
+        )
+
+@app.delete("/api/doctor/blocks/{doctor_id}/{block_id}")
+async def delete_doctor_block(doctor_id: str, block_id: str):
+    """Delete a specific time block"""
+    try:
+        result = await database.doctor_blocks.delete_one({
+            "doctor_id": doctor_id,
+            "id": block_id
+        })
+        
+        if result.deleted_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Bloqueo no encontrado"
+            )
+        
+        return {"message": "Bloqueo eliminado exitosamente"}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error eliminando bloqueo: {str(e)}"
+        )
+
+@app.post("/api/doctor/blocks/{doctor_id}/quick-afternoon")
+async def block_tomorrow_afternoon(doctor_id: str):
+    """Quick block for tomorrow afternoon (2 PM - 6 PM)"""
+    try:
+        tomorrow = datetime.utcnow() + timedelta(days=1)
+        start_at = tomorrow.replace(hour=14, minute=0, second=0, microsecond=0)  # 2 PM
+        end_at = tomorrow.replace(hour=18, minute=0, second=0, microsecond=0)    # 6 PM
+        
+        # Check for overlaps
+        has_overlap = await check_appointment_overlap(doctor_id, start_at, end_at)
+        
+        if has_overlap:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Hay citas programadas en ese horario"
+            )
+        
+        block_doc = {
+            "id": str(uuid.uuid4()),
+            "doctor_id": doctor_id,
+            "start_at": start_at,
+            "end_at": end_at,
+            "reason": "Mañana por la tarde - Bloqueado",
+            "created_at": datetime.utcnow()
+        }
+        
+        await database.doctor_blocks.insert_one(block_doc)
+        
+        return {
+            "message": "Mañana por la tarde bloqueado (2 PM - 6 PM)",
+            "block_id": block_doc["id"]
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error creando bloqueo rápido: {str(e)}"
+        )
+
+# Update the appointment action handler to include overlap checking
+@app.post("/api/doctor/appointments/{appointment_id}/action")
+async def handle_appointment_action(appointment_id: str, action_data: AppointmentAction):
+    """Accept or reject an appointment"""
+    try:
+        appointment = await database.appointments.find_one({"id": appointment_id})
+        
+        if not appointment:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Cita no encontrada"
+            )
+        
+        if appointment["status"] != "pending":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Esta cita ya ha sido procesada"
+            )
+        
+        if action_data.action == "accept":
+            # Check for overlaps before accepting
+            has_overlap = await check_appointment_overlap(
+                action_data.doctor_id,
+                appointment["start_at"],
+                appointment["end_at"]
+            )
+            
+            if has_overlap:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="No se puede aceptar: conflicto de horario"
+                )
+            
+            # Accept the appointment
+            await database.appointments.update_one(
+                {"id": appointment_id},
+                {
+                    "$set": {
+                        "status": "accepted",
+                        "doctor_id": action_data.doctor_id,  # Confirm doctor assignment
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+            
+            return {
+                "message": "Cita aceptada exitosamente",
+                "appointment_id": appointment_id,
+                "status": "accepted",
+                "jitsi_room": f"appointment_{appointment_id}"
+            }
+            
+        elif action_data.action == "reject":
+            # Find next available doctor and reassign
+            available_doctors = await database.doctor_profiles.find({
+                "verification_status": "approved",
+                "available": True,
+                "user_id": {"$ne": action_data.doctor_id}  # Exclude current doctor
+            }).to_list(None)
+            
+            if available_doctors:
+                # Assign to next doctor (simple round-robin for now)
+                next_doctor = available_doctors[0]
+                await database.appointments.update_one(
+                    {"id": appointment_id},
+                    {
+                        "$set": {
+                            "doctor_id": next_doctor["user_id"],
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                return {
+                    "message": "Cita rechazada y reasignada",
+                    "reassigned_to": next_doctor["user_id"]
+                }
+            else:
+                # No available doctors, mark as cancelled
+                await database.appointments.update_one(
+                    {"id": appointment_id},
+                    {
+                        "$set": {
+                            "status": "cancelled",
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                return {
+                    "message": "Cita rechazada - No hay doctores disponibles",
+                    "status": "cancelled"
+                }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error procesando acción: {str(e)}"
         )
 
 @app.get("/api/stats")
