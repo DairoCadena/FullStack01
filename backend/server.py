@@ -173,6 +173,24 @@ class VerificationUpdate(BaseModel):
     verification_status: str = Field(..., pattern="^(pending|approved|rejected)$")
     admin_notes: Optional[str] = None
 
+class Appointment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    patient_id: str
+    doctor_id: str
+    patient_name: str  # For display purposes
+    reason: str
+    language: str = "Español"
+    estimated_duration: int = 30  # minutes
+    start_at: datetime
+    end_at: datetime
+    status: str = Field(default="pending", pattern="^(pending|accepted|in_progress|done|cancelled)$")
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class AppointmentAction(BaseModel):
+    action: str = Field(..., pattern="^(accept|reject)$")
+    doctor_id: str
+
 # Sample data initialization
 async def initialize_sample_data():
     try:
