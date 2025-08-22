@@ -512,6 +512,260 @@ async def handle_stripe_webhook(request: Request):
             detail=f"Webhook failed: {str(e)}"
         )
 
+@app.post("/api/doctor/onboarding")
+async def doctor_onboarding(
+    license_number: str = Form(...),
+    license_state: str = Form(...),
+    specialty: str = Form(...),
+    years_experience: int = Form(...),
+    city: str = Form(...),
+    bank_account: str = Form(...),
+    accept_terms: bool = Form(...),
+    user_id: str = Form(...),  # Should come from authenticated user
+    id_document: UploadFile = File(...),
+    selfie_photo: UploadFile = File(...),
+    profile_photo: UploadFile = File(...)
+):
+    """Complete doctor onboarding process"""
+    try:
+        # Validate terms acceptance
+        if not accept_terms:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Debe aceptar los términos y condiciones"
+            )
+        
+        # Validate file types and sizes
+        allowed_types = ["image/jpeg", "image/jpg", "image/png"]
+        max_size = 2 * 1024 * 1024  # 2MB
+        
+        files_to_validate = [
+            ("id_document", id_document),
+            ("selfie_photo", selfie_photo), 
+            ("profile_photo", profile_photo)
+        ]
+        
+        file_urls = {}
+        
+        for file_name, file in files_to_validate:
+            if file.content_type not in allowed_types:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Tipo de archivo no permitido para {file_name}. Solo JPG/PNG"
+                )
+            
+            # Read file content
+            content = await file.read()
+            if len(content) > max_size:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Archivo {file_name} muy grande. Máximo 2MB"
+                )
+            
+            # For demo, we'll store as base64 (in production, use cloud storage)
+            file_base64 = base64.b64encode(content).decode('utf-8')
+            file_urls[f"{file_name}_url"] = f"data:{file.content_type};base64,{file_base64}"
+        
+        # Check if doctor profile already exists
+        existing_doctor = await database.doctor_profiles.find_one({"user_id": user_id})
+        
+        doctor_data = {
+            "user_id": user_id,
+            "license_number": license_number,
+            "license_state": license_state,
+            "specialty": specialty,
+            "years_experience": years_experience,
+            "city": city,
+            "available": False,
+            "verification_status": "pending",
+            "rating": 5.0,
+            "bank_account": bank_account,
+            "profile_photo_url": file_urls["profile_photo_url"],
+            "id_document_url": file_urls["id_document_url"], 
+            "selfie_photo_url": file_urls["selfie_photo_url"],
+            "updated_at": datetime.utcnow()
+        }
+        
+        if existing_doctor:
+            # Update existing profile
+            await database.doctor_profiles.update_one(
+                {"user_id": user_id},
+                {"$set": doctor_data}
+            )
+            message = "Perfil de doctor actualizado exitosamente"
+        else:
+            # Create new profile
+            doctor_data["id"] = str(uuid.uuid4())
+            doctor_data["created_at"] = datetime.utcnow()
+            await database.doctor_profiles.insert_one(doctor_data)
+            message = "Perfil de doctor creado exitosamente"
+        
+        return {
+            "message": message,
+            "doctor_id": doctor_data.get("id", existing_doctor.get("id") if existing_doctor else None),
+            "verification_status": "pending"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error en onboarding: {str(e)}"
+        )
+
+@app.get("/api/doctor/profile/{user_id}")
+async def get_doctor_profile(user_id: str):
+    """Get doctor profile by user ID"""
+    try:
+        doctor_profile = await database.doctor_profiles.find_one({"user_id": user_id})
+        
+        if not doctor_profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Perfil de doctor no encontrado"
+            )
+        
+        # Remove sensitive data for response
+        response_data = {
+            "id": doctor_profile["id"],
+            "user_id": doctor_profile["user_id"],
+            "specialty": doctor_profile["specialty"],
+            "years_experience": doctor_profile["years_experience"],
+            "city": doctor_profile["city"],
+            "available": doctor_profile["available"],
+            "verification_status": doctor_profile["verification_status"],
+            "rating": doctor_profile["rating"],
+            "profile_photo_url": doctor_profile.get("profile_photo_url"),
+            "created_at": doctor_profile["created_at"],
+            "updated_at": doctor_profile["updated_at"]
+        }
+        
+        return response_data
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo perfil: {str(e)}"
+        )
+
+@app.put("/api/doctor/availability/{user_id}")
+async def update_doctor_availability(user_id: str, status_update: DoctorStatusUpdate):
+    """Update doctor availability (only if approved)"""
+    try:
+        doctor_profile = await database.doctor_profiles.find_one({"user_id": user_id})
+        
+        if not doctor_profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Perfil de doctor no encontrado"
+            )
+        
+        if doctor_profile["verification_status"] != "approved":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo doctores verificados pueden cambiar su disponibilidad"
+            )
+        
+        update_data = {
+            "available": status_update.is_online,
+            "last_online_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        }
+        
+        await database.doctor_profiles.update_one(
+            {"user_id": user_id},
+            {"$set": update_data}
+        )
+        
+        return {
+            "message": "Disponibilidad actualizada",
+            "available": status_update.is_online
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error actualizando disponibilidad: {str(e)}"
+        )
+
+@app.get("/api/admin/doctors")
+async def get_doctors_for_admin():
+    """Get all doctors for admin review (admin only)"""
+    try:
+        # In production, add proper admin authentication here
+        doctors = await database.doctor_profiles.find({}).to_list(None)
+        
+        # Get user details for each doctor
+        result = []
+        for doctor in doctors:
+            # Find user info
+            user = await database.users.find_one({"id": doctor["user_id"]})
+            
+            doctor_info = {
+                "id": doctor["id"],
+                "user_id": doctor["user_id"],
+                "user_name": user["nombre"] if user else "Usuario no encontrado",
+                "user_email": user["email"] if user else "Email no encontrado",
+                "license_number": doctor["license_number"],
+                "license_state": doctor["license_state"],
+                "specialty": doctor["specialty"],
+                "years_experience": doctor["years_experience"],
+                "city": doctor["city"],
+                "verification_status": doctor["verification_status"],
+                "rating": doctor["rating"],
+                "created_at": doctor["created_at"],
+                "updated_at": doctor["updated_at"]
+            }
+            result.append(doctor_info)
+        
+        return result
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo doctores: {str(e)}"
+        )
+
+@app.put("/api/admin/doctors/{doctor_id}/verification")
+async def update_doctor_verification(doctor_id: str, verification: VerificationUpdate):
+    """Update doctor verification status (admin only)"""
+    try:
+        # In production, add proper admin authentication here
+        
+        result = await database.doctor_profiles.update_one(
+            {"id": doctor_id},
+            {
+                "$set": {
+                    "verification_status": verification.verification_status,
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+        
+        if result.matched_count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Doctor no encontrado"
+            )
+        
+        return {
+            "message": f"Estado de verificación actualizado a {verification.verification_status}",
+            "verification_status": verification.verification_status
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error actualizando verificación: {str(e)}"
+        )
+
 @app.get("/api/stats")
 async def get_stats():
     """Get platform statistics"""
