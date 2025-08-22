@@ -765,4 +765,166 @@ function TarjetaDoctor({ doctor, generarEnlaceJitsi }) {
   );
 }
 
+// Componente de guarda para rutas de doctor
+function DoctorRouteGuard({ children, usuario }) {
+  if (!usuario || usuario.role !== 'doctor') {
+    return <Navigate to="/app" replace />;
+  }
+  
+  return children;
+}
+
+// Dashboard básico para doctores
+function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
+  const toggleEstadoDoctor = async (doctorId) => {
+    try {
+      // Encontrar el doctor actual por email (demo)
+      const doctorActual = doctores.find(doc => 
+        doc.nombre.toLowerCase().includes(usuario.nombre.toLowerCase().split(' ')[1]?.toLowerCase() || usuario.nombre.toLowerCase())
+      );
+      
+      if (doctorActual) {
+        const nuevoEstado = !doctorActual.enLinea;
+        
+        // Actualizar estado local
+        setDoctores(prev => prev.map(doctor => 
+          doctor.id === doctorActual.id 
+            ? { ...doctor, enLinea: nuevoEstado }
+            : doctor
+        ));
+        
+        console.log(`Doctor ${usuario.nombre} cambió estado a: ${nuevoEstado ? 'En Línea' : 'Desconectado'}`);
+      }
+    } catch (error) {
+      console.error('Error al cambiar estado:', error);
+    }
+  };
+
+  const doctorActual = doctores.find(doc => 
+    doc.nombre.toLowerCase().includes(usuario.nombre.toLowerCase().split(' ')[1]?.toLowerCase() || usuario.nombre.toLowerCase())
+  ) || doctores[0]; // Fallback al primer doctor
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
+      {/* Navigation Header */}
+      <nav className="bg-white/90 backdrop-blur-md border-b border-blue-100 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-3">
+              <img 
+                src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+                alt="DOC" 
+                className="h-10 w-auto"
+              />
+              <h1 className="text-2xl font-bold text-blue-900 tracking-tight">
+                MEDICAL SERVICE - DOCTOR
+              </h1>
+            </div>
+            
+            <div className="flex items-center space-x-4">
+              <span className="text-blue-900 font-medium">
+                {usuario.nombre} (Doctor)
+              </span>
+              <Button 
+                onClick={handleLogout}
+                variant="ghost" 
+                className="text-blue-900 hover:bg-blue-50"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Cerrar Sesión
+              </Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Dashboard Content */}
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold text-blue-900 mb-2">
+            Panel de Control - Doctor
+          </h2>
+          <p className="text-blue-600">
+            Gestione su disponibilidad y consultas
+          </p>
+        </div>
+
+        {/* Estado del Doctor */}
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200 mb-8">
+          <CardHeader>
+            <CardTitle className="text-blue-900 flex items-center">
+              <User className="h-6 w-6 mr-2" />
+              Mi Estado Actual
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <Avatar className="h-16 w-16">
+                  <AvatarImage src={doctorActual.foto} alt={usuario.nombre} />
+                  <AvatarFallback className="bg-blue-100 text-blue-600 text-lg">
+                    {usuario.nombre.split(' ').map(n => n[0]).join('')}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="text-lg font-semibold text-blue-900">{usuario.nombre}</h3>
+                  <p className="text-blue-600">{doctorActual.especialidad}</p>
+                  <Badge 
+                    className={`mt-2 ${
+                      doctorActual.enLinea 
+                        ? 'bg-green-100 text-green-700 border-green-200' 
+                        : 'bg-gray-100 text-gray-600 border-gray-200'
+                    }`}
+                  >
+                    {doctorActual.enLinea ? 'En Línea' : 'Desconectado'}
+                  </Badge>
+                </div>
+              </div>
+              <Button 
+                onClick={() => toggleEstadoDoctor(doctorActual.id)}
+                className={`${
+                  doctorActual.enLinea 
+                    ? 'bg-red-600 hover:bg-red-700' 
+                    : 'bg-green-600 hover:bg-green-700'
+                } text-white`}
+              >
+                {doctorActual.enLinea ? 'Desconectarse' : 'Conectarse'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Información adicional */}
+        <div className="grid md:grid-cols-2 gap-6">
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader>
+              <CardTitle className="text-blue-900 flex items-center">
+                <Clock className="h-5 w-5 mr-2" />
+                Consultas de Hoy
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-blue-600">0</p>
+              <p className="text-sm text-blue-500">Próximamente disponible</p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader>
+              <CardTitle className="text-blue-900 flex items-center">
+                <Heart className="h-5 w-5 mr-2" />
+                Pacientes Atendidos
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-blue-600">0</p>
+              <p className="text-sm text-blue-500">Próximamente disponible</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default App;
