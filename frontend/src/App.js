@@ -827,6 +827,122 @@ function TarjetaDoctor({ doctor, generarEnlaceJitsi }) {
   );
 }
 
+// Componente de Login específico para doctores
+function DoctorLogin({ handleLogin }) {
+  const [datosLogin, setDatosLogin] = useState({
+    email: '',
+    password: ''
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      // Llamar al handleLogin existente con datos de doctor
+      await handleLogin({
+        email: datosLogin.email,
+        password: datosLogin.password,
+        nombre: `Dr. ${datosLogin.email.split('@')[0]}` // Crear nombre de doctor automático
+      });
+      
+      // Si el login es exitoso, redirigir al panel de doctor
+      window.location.href = '/doctor';
+    } catch (error) {
+      console.error('Error en login de doctor:', error);
+      toast.error('Error al iniciar sesión como doctor');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8">
+        {/* Logo y título */}
+        <div className="text-center">
+          <div className="mx-auto h-32 w-32 bg-blue-900 rounded-full flex items-center justify-center mb-4 overflow-hidden">
+            <img 
+              src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+              alt="DOC" 
+              className="h-24 w-auto"
+            />
+          </div>
+          <h2 className="text-3xl font-bold text-blue-900 mb-2">
+            Portal de Médicos
+          </h2>
+          <p className="text-blue-600">
+            Acceso exclusivo para profesionales médicos
+          </p>
+        </div>
+
+        {/* Formulario de login de doctor */}
+        <Card className="bg-white/80 backdrop-blur-sm border-blue-200">
+          <CardHeader>
+            <CardTitle className="text-center text-blue-900 flex items-center justify-center">
+              <Stethoscope className="h-6 w-6 mr-2" />
+              Iniciar Sesión como Médico
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="doctor-email" className="text-blue-900">Correo Electrónico</Label>
+                <Input
+                  id="doctor-email"
+                  type="email"
+                  value={datosLogin.email}
+                  onChange={(e) => setDatosLogin({...datosLogin, email: e.target.value})}
+                  className="border-blue-200 focus:ring-2 focus:ring-blue-500"
+                  placeholder="doctor@ejemplo.com"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="doctor-password" className="text-blue-900">Contraseña</Label>
+                <Input
+                  id="doctor-password"
+                  type="password"
+                  value={datosLogin.password}
+                  onChange={(e) => setDatosLogin({...datosLogin, password: e.target.value})}
+                  className="border-blue-200 focus:ring-2 focus:ring-blue-500"
+                  placeholder="Su contraseña profesional"
+                  required
+                />
+              </div>
+
+              <Button 
+                type="submit" 
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                <Stethoscope className="h-4 w-4 mr-2" />
+                Acceder como Médico
+              </Button>
+            </form>
+            
+            {/* Enlace para pacientes */}
+            <div className="text-center mt-4 pt-4 border-t border-blue-100">
+              <p className="text-sm text-blue-600">
+                ¿No eres médico?{' '}
+                <a 
+                  href="/" 
+                  className="font-medium text-blue-700 hover:text-blue-800 underline"
+                >
+                  Ir a acceso de pacientes
+                </a>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Información adicional */}
+        <div className="text-center">
+          <p className="text-sm text-blue-500">
+            Portal seguro para profesionales de la salud registrados en DOC MEDICAL SERVICE
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Componente de guarda para rutas de doctor
 function DoctorRouteGuard({ children, usuario }) {
   if (!usuario || usuario.role !== 'doctor') {
