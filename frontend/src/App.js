@@ -1386,33 +1386,67 @@ function DoctorRouteGuard({ children, usuario }) {
 
 // Dashboard básico para doctores
 function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
-  const toggleEstadoDoctor = async (doctorId) => {
-    try {
-      // Encontrar el doctor actual por email (demo)
-      const doctorActual = doctores.find(doc => 
-        doc.nombre.toLowerCase().includes(usuario.nombre.toLowerCase().split(' ')[1]?.toLowerCase() || usuario.nombre.toLowerCase())
-      );
-      
-      if (doctorActual) {
-        const nuevoEstado = !doctorActual.enLinea;
-        
-        // Actualizar estado local
-        setDoctores(prev => prev.map(doctor => 
-          doctor.id === doctorActual.id 
-            ? { ...doctor, enLinea: nuevoEstado }
-            : doctor
-        ));
-        
-        console.log(`Doctor ${usuario.nombre} cambió estado a: ${nuevoEstado ? 'En Línea' : 'Desconectado'}`);
+  const [doctorProfile, setDoctorProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchDoctorProfile = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/api/doctor/profile/${usuario.id}`);
+        setDoctorProfile(response.data);
+      } catch (error) {
+        console.error('Error fetching doctor profile:', error);
+        // If no profile exists, redirect to onboarding
+        if (error.response?.status === 404) {
+          window.location.href = '/doctor/onboarding';
+        }
+      } finally {
+        setLoading(false);
       }
+    };
+
+    if (usuario) {
+      fetchDoctorProfile();
+    }
+  }, [usuario]);
+
+  const toggleEstadoDoctor = async () => {
+    if (!doctorProfile || doctorProfile.verification_status !== 'approved') {
+      toast.error('Solo doctores verificados pueden cambiar su disponibilidad');
+      return;
+    }
+
+    try {
+      const newStatus = !doctorProfile.available;
+      
+      const response = await axios.put(`${API_BASE_URL}/api/doctor/availability/${usuario.id}`, {
+        is_online: newStatus
+      });
+      
+      setDoctorProfile(prev => ({
+        ...prev,
+        available: newStatus
+      }));
+      
+      toast.success(`Estado cambiado a ${newStatus ? 'Disponible' : 'No Disponible'}`);
+      
     } catch (error) {
       console.error('Error al cambiar estado:', error);
+      const errorMessage = error.response?.data?.detail || 'Error al cambiar estado';
+      toast.error(errorMessage);
     }
   };
 
-  const doctorActual = doctores.find(doc => 
-    doc.nombre.toLowerCase().includes(usuario.nombre.toLowerCase().split(' ')[1]?.toLowerCase() || usuario.nombre.toLowerCase())
-  ) || doctores[0]; // Fallback al primer doctor
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-blue-600">Cargando perfil...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
@@ -1459,6 +1493,48 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
           </p>
         </div>
 
+        {/* Verification Status Banner */}
+        {doctorProfile && doctorProfile.verification_status !== 'approved' && (
+          <div className="mb-8">
+            {doctorProfile.verification_status === 'pending' && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div className="flex items-center">
+                  <Clock className="h-6 w-6 text-yellow-600 mr-3" />
+                  <div>
+                    <h3 className="text-yellow-800 font-semibold">
+                      Verificación en Proceso
+                    </h3>
+                    <p className="text-yellow-600">
+                      Tu verificación está en revisión. Aún no puedes activarte.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+            {doctorProfile.verification_status === 'rejected' && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <div className="flex items-center">
+                  <Shield className="h-6 w-6 text-red-600 mr-3" />
+                  <div>
+                    <h3 className="text-red-800 font-semibold">
+                      Verificación Rechazada
+                    </h3>
+                    <p className="text-red-600">
+                      Tu verificación fue rechazada. Contacta a soporte para más información.
+                    </p>
+                    <Button 
+                      onClick={() => window.location.href = '/doctor/onboarding'}
+                      className="mt-2 bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      Actualizar Información
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Estado del Doctor */}
         <Card className="bg-white/90 backdrop-blur-sm border-blue-200 mb-8">
           <CardHeader>
@@ -1471,38 +1547,97 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-4">
                 <Avatar className="h-16 w-16">
-                  <AvatarImage src={doctorActual.foto} alt={usuario.nombre} />
+                  <AvatarImage src={doctorProfile?.profile_photo_url || '/placeholder-doctor.jpg'} alt={usuario.nombre} />
                   <AvatarFallback className="bg-blue-100 text-blue-600 text-lg">
                     {usuario.nombre.split(' ').map(n => n[0]).join('')}
                   </AvatarFallback>
                 </Avatar>
                 <div>
                   <h3 className="text-lg font-semibold text-blue-900">{usuario.nombre}</h3>
-                  <p className="text-blue-600">{doctorActual.especialidad}</p>
-                  <Badge 
-                    className={`mt-2 ${
-                      doctorActual.enLinea 
-                        ? 'bg-green-100 text-green-700 border-green-200' 
-                        : 'bg-gray-100 text-gray-600 border-gray-200'
-                    }`}
-                  >
-                    {doctorActual.enLinea ? 'En Línea' : 'Desconectado'}
-                  </Badge>
+                  <p className="text-blue-600">{doctorProfile?.specialty || 'Especialidad no definida'}</p>
+                  <p className="text-sm text-blue-500">{doctorProfile?.city || 'Ciudad no definida'}</p>
+                  <div className="flex items-center space-x-2 mt-2">
+                    <Badge 
+                      className={`${
+                        doctorProfile?.verification_status === 'approved'
+                          ? 'bg-green-100 text-green-700 border-green-200'
+                          : doctorProfile?.verification_status === 'pending'
+                          ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                          : 'bg-red-100 text-red-700 border-red-200'
+                      }`}
+                    >
+                      {doctorProfile?.verification_status === 'approved' && 'Verificado'}
+                      {doctorProfile?.verification_status === 'pending' && 'En Revisión'}
+                      {doctorProfile?.verification_status === 'rejected' && 'Rechazado'}
+                    </Badge>
+                    {doctorProfile?.verification_status === 'approved' && (
+                      <Badge 
+                        className={`${
+                          doctorProfile?.available 
+                            ? 'bg-green-100 text-green-700 border-green-200' 
+                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                        }`}
+                      >
+                        {doctorProfile?.available ? 'Disponible' : 'No Disponible'}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
               </div>
               <Button 
-                onClick={() => toggleEstadoDoctor(doctorActual.id)}
+                onClick={toggleEstadoDoctor}
+                disabled={doctorProfile?.verification_status !== 'approved'}
                 className={`${
-                  doctorActual.enLinea 
-                    ? 'bg-red-600 hover:bg-red-700' 
-                    : 'bg-green-600 hover:bg-green-700'
+                  doctorProfile?.verification_status === 'approved'
+                    ? doctorProfile?.available 
+                      ? 'bg-red-600 hover:bg-red-700' 
+                      : 'bg-green-600 hover:bg-green-700'
+                    : 'bg-gray-400 cursor-not-allowed'
                 } text-white`}
               >
-                {doctorActual.enLinea ? 'Desconectarse' : 'Conectarse'}
+                {doctorProfile?.verification_status === 'approved'
+                  ? (doctorProfile?.available ? 'Desconectarse' : 'Conectarse')
+                  : 'Verificación Requerida'
+                }
               </Button>
             </div>
           </CardContent>
         </Card>
+
+        {/* Profile Information */}
+        {doctorProfile && (
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200 mb-8">
+            <CardHeader>
+              <CardTitle className="text-blue-900 flex items-center">
+                <FileText className="h-6 w-6 mr-2" />
+                Información Profesional
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <p className="text-sm text-blue-500">Especialidad</p>
+                  <p className="font-medium text-blue-900">{doctorProfile.specialty}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-blue-500">Años de Experiencia</p>
+                  <p className="font-medium text-blue-900">{doctorProfile.years_experience} años</p>
+                </div>
+                <div>
+                  <p className="text-sm text-blue-500">Ciudad</p>
+                  <p className="font-medium text-blue-900">{doctorProfile.city}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-blue-500">Calificación</p>
+                  <div className="flex items-center">
+                    <Star className="h-4 w-4 text-yellow-500 mr-1" />
+                    <p className="font-medium text-blue-900">{doctorProfile.rating}/5</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Información adicional */}
         <div className="grid md:grid-cols-2 gap-6">
