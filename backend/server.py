@@ -833,6 +833,261 @@ async def update_doctor_verification(doctor_id: str, verification: VerificationU
             detail=f"Error actualizando verificación: {str(e)}"
         )
 
+@app.get("/api/doctor/appointments/pending/{doctor_id}")
+async def get_pending_appointments(doctor_id: str):
+    """Get pending appointments for a doctor"""
+    try:
+        # First check if doctor is available and verified
+        doctor_profile = await database.doctor_profiles.find_one({"user_id": doctor_id})
+        
+        if not doctor_profile or not doctor_profile.get("available") or doctor_profile.get("verification_status") != "approved":
+            return []
+        
+        # Get pending appointments assigned to this doctor
+        appointments = await database.appointments.find({
+            "doctor_id": doctor_id,
+            "status": "pending"
+        }).to_list(None)
+        
+        # Format for frontend
+        formatted_appointments = []
+        for apt in appointments:
+            formatted_apt = {
+                "id": apt["id"],
+                "patient_name": apt["patient_name"],
+                "reason": apt["reason"],
+                "language": apt["language"],
+                "estimated_duration": apt["estimated_duration"],
+                "start_at": apt["start_at"],
+                "end_at": apt["end_at"],
+                "status": apt["status"],
+                "created_at": apt["created_at"]
+            }
+            formatted_appointments.append(formatted_apt)
+        
+        return formatted_appointments
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo citas: {str(e)}"
+        )
+
+@app.post("/api/doctor/appointments/{appointment_id}/action")
+async def handle_appointment_action(appointment_id: str, action_data: AppointmentAction):
+    """Accept or reject an appointment"""
+    try:
+        appointment = await database.appointments.find_one({"id": appointment_id})
+        
+        if not appointment:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Cita no encontrada"
+            )
+        
+        if appointment["status"] != "pending":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Esta cita ya ha sido procesada"
+            )
+        
+        if action_data.action == "accept":
+            # Accept the appointment
+            await database.appointments.update_one(
+                {"id": appointment_id},
+                {
+                    "$set": {
+                        "status": "accepted",
+                        "doctor_id": action_data.doctor_id,  # Confirm doctor assignment
+                        "updated_at": datetime.utcnow()
+                    }
+                }
+            )
+            
+            return {
+                "message": "Cita aceptada exitosamente",
+                "appointment_id": appointment_id,
+                "status": "accepted",
+                "jitsi_room": f"appointment_{appointment_id}"
+            }
+            
+        elif action_data.action == "reject":
+            # Find next available doctor and reassign
+            available_doctors = await database.doctor_profiles.find({
+                "verification_status": "approved",
+                "available": True,
+                "user_id": {"$ne": action_data.doctor_id}  # Exclude current doctor
+            }).to_list(None)
+            
+            if available_doctors:
+                # Assign to next doctor (simple round-robin for now)
+                next_doctor = available_doctors[0]
+                await database.appointments.update_one(
+                    {"id": appointment_id},
+                    {
+                        "$set": {
+                            "doctor_id": next_doctor["user_id"],
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                return {
+                    "message": "Cita rechazada y reasignada",
+                    "reassigned_to": next_doctor["user_id"]
+                }
+            else:
+                # No available doctors, mark as cancelled
+                await database.appointments.update_one(
+                    {"id": appointment_id},
+                    {
+                        "$set": {
+                            "status": "cancelled",
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+                return {
+                    "message": "Cita rechazada - No hay doctores disponibles",
+                    "status": "cancelled"
+                }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error procesando acción: {str(e)}"
+        )
+
+@app.get("/api/doctor/appointments/accepted/{doctor_id}")
+async def get_accepted_appointments(doctor_id: str):
+    """Get accepted appointments for a doctor"""
+    try:
+        appointments = await database.appointments.find({
+            "doctor_id": doctor_id,
+            "status": {"$in": ["accepted", "in_progress"]}
+        }).to_list(None)
+        
+        formatted_appointments = []
+        for apt in appointments:
+            formatted_apt = {
+                "id": apt["id"],
+                "patient_id": apt["patient_id"],
+                "patient_name": apt["patient_name"],
+                "reason": apt["reason"],
+                "language": apt["language"],
+                "estimated_duration": apt["estimated_duration"],
+                "start_at": apt["start_at"],
+                "end_at": apt["end_at"],
+                "status": apt["status"],
+                "jitsi_room": f"appointment_{apt['id']}",
+                "created_at": apt["created_at"]
+            }
+            formatted_appointments.append(formatted_apt)
+        
+        return formatted_appointments
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo citas aceptadas: {str(e)}"
+        )
+
+@app.get("/api/patient/history/{patient_id}")
+async def get_patient_history(patient_id: str):
+    """Get patient history (read-only for doctors)"""
+    try:
+        # Get patient basic info
+        patient = await database.users.find_one({"id": patient_id})
+        
+        if not patient:
+            return {"patient_name": "Paciente no encontrado", "appointments": []}
+        
+        # Get past appointments
+        past_appointments = await database.appointments.find({
+            "patient_id": patient_id,
+            "status": {"$in": ["done", "cancelled"]}
+        }).sort("created_at", -1).to_list(10)  # Last 10 appointments
+        
+        history = []
+        for apt in past_appointments:
+            history.append({
+                "id": apt["id"],
+                "reason": apt["reason"],
+                "date": apt["start_at"],
+                "status": apt["status"],
+                "duration": apt["estimated_duration"]
+            })
+        
+        return {
+            "patient_name": patient["nombre"],
+            "patient_email": patient["email"],
+            "appointments": history
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error obteniendo historial: {str(e)}"
+        )
+
+@app.post("/api/appointments/create")
+async def create_appointment(
+    patient_name: str = Form(...),
+    reason: str = Form(...),
+    language: str = Form("Español"),
+    estimated_duration: int = Form(30)
+):
+    """Create a new appointment (for testing purposes)"""
+    try:
+        # Find first available doctor
+        available_doctors = await database.doctor_profiles.find({
+            "verification_status": "approved",
+            "available": True
+        }).to_list(None)
+        
+        if not available_doctors:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No hay doctores disponibles"
+            )
+        
+        # Assign to first available doctor
+        assigned_doctor = available_doctors[0]
+        
+        # Create appointment
+        now = datetime.utcnow()
+        appointment_data = {
+            "id": str(uuid.uuid4()),
+            "patient_id": str(uuid.uuid4()),  # Mock patient ID
+            "doctor_id": assigned_doctor["user_id"],
+            "patient_name": patient_name,
+            "reason": reason,
+            "language": language,
+            "estimated_duration": estimated_duration,
+            "start_at": now,
+            "end_at": now.replace(minute=now.minute + estimated_duration),
+            "status": "pending",
+            "created_at": now,
+            "updated_at": now
+        }
+        
+        await database.appointments.insert_one(appointment_data)
+        
+        return {
+            "message": "Cita creada exitosamente",
+            "appointment_id": appointment_data["id"],
+            "assigned_doctor": assigned_doctor["user_id"]
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error creando cita: {str(e)}"
+        )
+
 @app.get("/api/stats")
 async def get_stats():
     """Get platform statistics"""
