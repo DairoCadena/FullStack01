@@ -305,6 +305,14 @@ function MainApp({
                   <span className="text-blue-900 font-medium">
                     {usuario.nombre}
                   </span>
+                  {usuario.role === 'doctor' && (
+                    <a 
+                      href="/doctor"
+                      className="text-blue-600 hover:text-blue-800 font-medium underline"
+                    >
+                      Panel Doctor
+                    </a>
+                  )}
                   <Button 
                     onClick={handleLogout}
                     variant="ghost" 
