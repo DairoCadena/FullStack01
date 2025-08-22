@@ -216,6 +216,7 @@ function App() {
               planSeleccionado={planSeleccionado}
               setPlanSeleccionado={setPlanSeleccionado}
               doctores={doctores}
+              setDoctores={setDoctores}
               doctoresEnLinea={doctoresEnLinea}
               doctoresDesconectados={doctoresDesconectados}
               terminoBusqueda={terminoBusqueda}
@@ -236,6 +237,7 @@ function App() {
               planSeleccionado={planSeleccionado}
               setPlanSeleccionado={setPlanSeleccionado}
               doctores={doctores}
+              setDoctores={setDoctores}
               doctoresEnLinea={doctoresEnLinea}
               doctoresDesconectados={doctoresDesconectados}
               terminoBusqueda={terminoBusqueda}
