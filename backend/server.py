@@ -38,6 +38,46 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+# Medical System Models - Incremental migration
+class Appointment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    patient_id: str
+    doctor_id: str
+    start_at: datetime
+    end_at: datetime
+    status: str = "scheduled"  # scheduled, completed, cancelled
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class MedicalRecord(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    appointment_id: str
+    created_by: str  # doctor_id
+    chief_complaint: str
+    assessment: str
+    plan: str
+    notes: Optional[str] = ""
+    attachments: Optional[List[str]] = []  # URLs to uploaded files
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class MedicalRecordCreate(BaseModel):
+    chief_complaint: str
+    assessment: str
+    plan: str
+    notes: Optional[str] = ""
+    attachments: Optional[List[str]] = []
+
+class Prescription(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    appointment_id: str
+    erx_id: str
+    pdf_url: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class PrescriptionCreate(BaseModel):
+    appointment_id: str
+    prescription_data: dict
+
 # Add your routes to the router instead of directly to app
 @api_router.get("/")
 async def root():
