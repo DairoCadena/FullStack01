@@ -216,11 +216,14 @@ async def send_prescription(prescription_id: str, method: str = "email"):
 @api_router.post("/dev/create-test-appointment")
 async def create_test_appointment():
     """Create a test appointment for development purposes"""
+    start_time = datetime.now()
+    end_time = start_time + timedelta(hours=1)
+    
     test_appointment = Appointment(
         patient_id="patient-123",
         doctor_id="doctor-456",
-        start_at=datetime.now(),
-        end_at=datetime.now().replace(hour=datetime.now().hour + 1),
+        start_at=start_time,
+        end_at=end_time,
         status="scheduled"
     )
     
