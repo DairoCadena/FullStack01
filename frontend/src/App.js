@@ -1388,6 +1388,7 @@ function DoctorRouteGuard({ children, usuario }) {
 function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
     const fetchDoctorProfile = async () => {
@@ -1410,30 +1411,38 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
     }
   }, [usuario]);
 
-  const toggleEstadoDoctor = async () => {
+  const toggleDoctorStatus = async () => {
     if (!doctorProfile || doctorProfile.verification_status !== 'approved') {
       toast.error('Solo doctores verificados pueden cambiar su disponibilidad');
       return;
     }
 
+    setToggling(true);
+    
     try {
-      const newStatus = !doctorProfile.available;
+      const formData = new FormData();
+      formData.append('user_id', usuario.id);
       
-      const response = await axios.put(`${API_BASE_URL}/api/doctor/availability/${usuario.id}`, {
-        is_online: newStatus
+      const response = await axios.patch(`${API_BASE_URL}/api/doctor/status`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
       });
       
       setDoctorProfile(prev => ({
         ...prev,
-        available: newStatus
+        available: response.data.available,
+        last_online_at: response.data.last_online_at
       }));
       
-      toast.success(`Estado cambiado a ${newStatus ? 'Disponible' : 'No Disponible'}`);
+      toast.success(response.data.message);
       
     } catch (error) {
       console.error('Error al cambiar estado:', error);
       const errorMessage = error.response?.data?.detail || 'Error al cambiar estado';
       toast.error(errorMessage);
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -1454,20 +1463,41 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
       <nav className="bg-white/90 backdrop-blur-md border-b border-blue-100 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3">
-              <img 
-                src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
-                alt="DOC" 
-                className="h-10 w-auto"
-              />
-              <h1 className="text-2xl font-bold text-blue-900 tracking-tight">
+            <div className="flex items-center space-x-4">
+              {/* Avatar arriba a la izquierda */}
+              <div className="relative">
+                <Avatar className="h-12 w-12 ring-2 ring-blue-200">
+                  <AvatarImage 
+                    src={doctorProfile?.profile_photo_url || '/placeholder-doctor.jpg'} 
+                    alt={usuario.nombre} 
+                  />
+                  <AvatarFallback className="bg-blue-100 text-blue-600 text-sm font-semibold">
+                    {usuario.nombre.split(' ').map(n => n[0]).join('')}
+                  </AvatarFallback>
+                </Avatar>
+                {/* Status indicator on avatar */}
+                {doctorProfile?.verification_status === 'approved' && (
+                  <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${
+                    doctorProfile?.available ? 'bg-green-500' : 'bg-gray-400'
+                  }`}></div>
+                )}
+              </div>
+              
+              <div>
+                <img 
+                  src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+                  alt="DOC" 
+                  className="h-8 w-auto"
+                />
+              </div>
+              <h1 className="text-xl font-bold text-blue-900 tracking-tight">
                 MEDICAL SERVICE - DOCTOR
               </h1>
             </div>
             
             <div className="flex items-center space-x-4">
               <span className="text-blue-900 font-medium">
-                {usuario.nombre} (Doctor)
+                {usuario.nombre}
               </span>
               <Button 
                 onClick={handleLogout}
@@ -1483,16 +1513,7 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
       </nav>
 
       {/* Dashboard Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h2 className="text-3xl font-bold text-blue-900 mb-2">
-            Panel de Control - Doctor
-          </h2>
-          <p className="text-blue-600">
-            Gestione su disponibilidad y consultas
-          </p>
-        </div>
-
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Verification Status Banner */}
         {doctorProfile && doctorProfile.verification_status !== 'approved' && (
           <div className="mb-8">
@@ -1535,138 +1556,234 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
           </div>
         )}
 
-        {/* Estado del Doctor */}
-        <Card className="bg-white/90 backdrop-blur-sm border-blue-200 mb-8">
-          <CardHeader>
-            <CardTitle className="text-blue-900 flex items-center">
-              <User className="h-6 w-6 mr-2" />
-              Mi Estado Actual
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <Avatar className="h-16 w-16">
-                  <AvatarImage src={doctorProfile?.profile_photo_url || '/placeholder-doctor.jpg'} alt={usuario.nombre} />
-                  <AvatarFallback className="bg-blue-100 text-blue-600 text-lg">
-                    {usuario.nombre.split(' ').map(n => n[0]).join('')}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <h3 className="text-lg font-semibold text-blue-900">{usuario.nombre}</h3>
-                  <p className="text-blue-600">{doctorProfile?.specialty || 'Especialidad no definida'}</p>
-                  <p className="text-sm text-blue-500">{doctorProfile?.city || 'Ciudad no definida'}</p>
-                  <div className="flex items-center space-x-2 mt-2">
-                    <Badge 
-                      className={`${
-                        doctorProfile?.verification_status === 'approved'
-                          ? 'bg-green-100 text-green-700 border-green-200'
-                          : doctorProfile?.verification_status === 'pending'
-                          ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
-                          : 'bg-red-100 text-red-700 border-red-200'
-                      }`}
-                    >
-                      {doctorProfile?.verification_status === 'approved' && 'Verificado'}
-                      {doctorProfile?.verification_status === 'pending' && 'En Revisión'}
-                      {doctorProfile?.verification_status === 'rejected' && 'Rechazado'}
-                    </Badge>
-                    {doctorProfile?.verification_status === 'approved' && (
-                      <Badge 
-                        className={`${
-                          doctorProfile?.available 
-                            ? 'bg-green-100 text-green-700 border-green-200' 
-                            : 'bg-gray-100 text-gray-600 border-gray-200'
-                        }`}
-                      >
-                        {doctorProfile?.available ? 'Disponible' : 'No Disponible'}
-                      </Badge>
+        {/* Header con Estado y Toggle Grande */}
+        <div className="mb-8">
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardContent className="p-8">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-6">
+                  <div className="text-center">
+                    <h2 className="text-3xl font-bold text-blue-900 mb-2">
+                      Estado Actual
+                    </h2>
+                    <div className="flex items-center justify-center space-x-2 mb-4">
+                      <div className={`w-3 h-3 rounded-full ${
+                        doctorProfile?.verification_status === 'approved' && doctorProfile?.available 
+                          ? 'bg-green-500' 
+                          : 'bg-gray-400'
+                      }`}></div>
+                      <span className={`text-lg font-semibold ${
+                        doctorProfile?.verification_status === 'approved' && doctorProfile?.available 
+                          ? 'text-green-700' 
+                          : 'text-gray-600'
+                      }`}>
+                        {doctorProfile?.verification_status === 'approved' 
+                          ? (doctorProfile?.available ? 'En Línea' : 'Desconectado')
+                          : 'Verificación Requerida'
+                        }
+                      </span>
+                    </div>
+                    {doctorProfile?.last_online_at && (
+                      <p className="text-sm text-blue-500">
+                        Última conexión: {new Date(doctorProfile.last_online_at).toLocaleString()}
+                      </p>
                     )}
                   </div>
                 </div>
-              </div>
-              <Button 
-                onClick={toggleEstadoDoctor}
-                disabled={doctorProfile?.verification_status !== 'approved'}
-                className={`${
-                  doctorProfile?.verification_status === 'approved'
-                    ? doctorProfile?.available 
-                      ? 'bg-red-600 hover:bg-red-700' 
-                      : 'bg-green-600 hover:bg-green-700'
-                    : 'bg-gray-400 cursor-not-allowed'
-                } text-white`}
-              >
-                {doctorProfile?.verification_status === 'approved'
-                  ? (doctorProfile?.available ? 'Desconectarse' : 'Conectarse')
-                  : 'Verificación Requerida'
-                }
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Profile Information */}
-        {doctorProfile && (
-          <Card className="bg-white/90 backdrop-blur-sm border-blue-200 mb-8">
-            <CardHeader>
-              <CardTitle className="text-blue-900 flex items-center">
-                <FileText className="h-6 w-6 mr-2" />
-                Información Profesional
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <p className="text-sm text-blue-500">Especialidad</p>
-                  <p className="font-medium text-blue-900">{doctorProfile.specialty}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-blue-500">Años de Experiencia</p>
-                  <p className="font-medium text-blue-900">{doctorProfile.years_experience} años</p>
-                </div>
-                <div>
-                  <p className="text-sm text-blue-500">Ciudad</p>
-                  <p className="font-medium text-blue-900">{doctorProfile.city}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-blue-500">Calificación</p>
-                  <div className="flex items-center">
-                    <Star className="h-4 w-4 text-yellow-500 mr-1" />
-                    <p className="font-medium text-blue-900">{doctorProfile.rating}/5</p>
-                  </div>
+                {/* Toggle Grande */}
+                <div className="text-center">
+                  <Button
+                    onClick={toggleDoctorStatus}
+                    disabled={
+                      doctorProfile?.verification_status !== 'approved' || 
+                      toggling
+                    }
+                    className={`
+                      px-8 py-4 text-lg font-semibold rounded-xl transition-all duration-300
+                      ${doctorProfile?.verification_status === 'approved'
+                        ? (doctorProfile?.available 
+                          ? 'bg-red-500 hover:bg-red-600 text-white shadow-lg hover:shadow-xl' 
+                          : 'bg-green-500 hover:bg-green-600 text-white shadow-lg hover:shadow-xl'
+                        )
+                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      }
+                    `}
+                  >
+                    {toggling ? (
+                      <div className="flex items-center">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                        Cambiando...
+                      </div>
+                    ) : (
+                      doctorProfile?.verification_status === 'approved'
+                        ? (doctorProfile?.available ? 'Desactivarme' : 'Activarme')
+                        : 'Verificación Requerida'
+                    )}
+                  </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Información adicional */}
-        <div className="grid md:grid-cols-2 gap-6">
-          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
-            <CardHeader>
-              <CardTitle className="text-blue-900 flex items-center">
-                <Clock className="h-5 w-5 mr-2" />
-                Consultas de Hoy
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-blue-600">0</p>
-              <p className="text-sm text-blue-500">Próximamente disponible</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
-            <CardHeader>
-              <CardTitle className="text-blue-900 flex items-center">
-                <Heart className="h-5 w-5 mr-2" />
-                Pacientes Atendidos
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-blue-600">0</p>
-              <p className="text-sm text-blue-500">Próximamente disponible</p>
             </CardContent>
           </Card>
         </div>
+
+        {/* Tarjetas de Información */}
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          {/* Próximas citas de hoy */}
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-blue-900 flex items-center text-lg">
+                <Clock className="h-5 w-5 mr-2" />
+                Próximas Citas Hoy
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center">
+                <p className="text-3xl font-bold text-blue-600 mb-2">0</p>
+                <p className="text-sm text-blue-500">
+                  {doctorProfile?.available ? 'Listo para recibir citas' : 'Actívate para recibir citas'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Cola de solicitudes - Solo si está disponible */}
+          {doctorProfile?.available && (
+            <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-blue-900 flex items-center text-lg">
+                  <User className="h-5 w-5 mr-2" />
+                  Cola de Solicitudes
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center">
+                  <p className="text-3xl font-bold text-green-600 mb-2">0</p>
+                  <p className="text-sm text-green-500">Esperando pacientes</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Rating */}
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-blue-900 flex items-center text-lg">
+                <Star className="h-5 w-5 mr-2" />
+                Calificación
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center">
+                <p className="text-3xl font-bold text-yellow-600 mb-2">
+                  {doctorProfile?.rating || 5.0}
+                </p>
+                <div className="flex justify-center">
+                  {[1,2,3,4,5].map(star => (
+                    <Star key={star} className="h-4 w-4 text-yellow-500 fill-current" />
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Total Consultas */}
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-blue-900 flex items-center text-lg">
+                <Heart className="h-5 w-5 mr-2" />
+                Total Consultas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center">
+                <p className="text-3xl font-bold text-blue-600 mb-2">0</p>
+                <p className="text-sm text-blue-500">Pacientes atendidos</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Accesos Rápidos */}
+        <div className="mb-8">
+          <h3 className="text-2xl font-bold text-blue-900 mb-6">Accesos Rápidos</h3>
+          <div className="grid md:grid-cols-3 gap-6">
+            {/* Agenda */}
+            <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-lg transition-all duration-300 cursor-pointer">
+              <CardContent className="p-6 text-center">
+                <div className="bg-blue-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+                  <Clock className="h-8 w-8 text-blue-600" />
+                </div>
+                <h4 className="text-lg font-semibold text-blue-900 mb-2">Agenda</h4>
+                <p className="text-blue-600 text-sm mb-4">
+                  Gestiona tus horarios y citas programadas
+                </p>
+                <Button 
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                  onClick={() => toast.info('Funcionalidad en desarrollo')}
+                >
+                  Ver Agenda
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Pacientes */}
+            <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-lg transition-all duration-300 cursor-pointer">
+              <CardContent className="p-6 text-center">
+                <div className="bg-green-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+                  <User className="h-8 w-8 text-green-600" />
+                </div>
+                <h4 className="text-lg font-semibold text-blue-900 mb-2">Pacientes</h4>
+                <p className="text-blue-600 text-sm mb-4">
+                  Historial médico y datos de pacientes
+                </p>
+                <Button 
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                  onClick={() => toast.info('Funcionalidad en desarrollo')}
+                >
+                  Ver Pacientes
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Recetas */}
+            <Card className="bg-white/90 backdrop-blur-sm border-blue-200 hover:shadow-lg transition-all duration-300 cursor-pointer">
+              <CardContent className="p-6 text-center">
+                <div className="bg-purple-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+                  <FileText className="h-8 w-8 text-purple-600" />
+                </div>
+                <h4 className="text-lg font-semibold text-blue-900 mb-2">Recetas</h4>
+                <p className="text-blue-600 text-sm mb-4">
+                  Genera y gestiona recetas digitales
+                </p>
+                <Button 
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                  onClick={() => toast.info('Funcionalidad en desarrollo')}
+                >
+                  Ver Recetas
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Information Footer */}
+        {doctorProfile?.verification_status === 'approved' && !doctorProfile?.available && (
+          <Card className="bg-blue-50 border-blue-200">
+            <CardContent className="p-6 text-center">
+              <h4 className="text-blue-900 font-semibold mb-2">¿Listo para atender pacientes?</h4>
+              <p className="text-blue-600 mb-4">
+                Activa tu estado para comenzar a recibir solicitudes de consulta
+              </p>
+              <Button 
+                onClick={toggleDoctorStatus}
+                className="bg-green-600 hover:bg-green-700 text-white"
+              >
+                Activarme Ahora
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
