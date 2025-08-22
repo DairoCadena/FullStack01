@@ -271,6 +271,7 @@ function MainApp({
   planSeleccionado,
   setPlanSeleccionado,
   doctores,
+  setDoctores,
   doctoresEnLinea, 
   doctoresDesconectados, 
   terminoBusqueda, 
