@@ -219,23 +219,35 @@ async def create_test_appointment():
     start_time = datetime.now()
     end_time = start_time + timedelta(hours=1)
     
-    test_appointment = Appointment(
-        patient_id="patient-123",
-        doctor_id="doctor-456",
-        start_at=start_time,
-        end_at=end_time,
-        status="scheduled"
-    )
+    appointment_id = str(uuid.uuid4())
     
-    appointment_dict = test_appointment.dict()
-    appointment_dict["patient_name"] = "Juan Pérez"  # Add mock patient name
+    appointment_data = {
+        "id": appointment_id,
+        "patient_id": "patient-123",
+        "doctor_id": "doctor-456",
+        "start_at": start_time,
+        "end_at": end_time,
+        "status": "scheduled",
+        "created_at": datetime.now(),
+        "patient_name": "Juan Pérez"
+    }
     
-    await db.appointments.insert_one(appointment_dict)
+    await db.appointments.insert_one(appointment_data)
+    
+    # Return without the MongoDB _id field
     return {
         "success": True,
-        "appointment": appointment_dict,
+        "appointment": {
+            "id": appointment_id,
+            "patient_id": appointment_data["patient_id"],
+            "doctor_id": appointment_data["doctor_id"],
+            "start_at": appointment_data["start_at"].isoformat(),
+            "end_at": appointment_data["end_at"].isoformat(),
+            "status": appointment_data["status"],
+            "patient_name": appointment_data["patient_name"]
+        },
         "message": "Test appointment created",
-        "url": f"/doctor/citas/{test_appointment.id}"
+        "url": f"/doctor/citas/{appointment_id}"
     }
 
 # Include the router in the main app
