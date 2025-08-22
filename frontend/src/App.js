@@ -228,6 +228,36 @@ function App() {
               generarEnlaceJitsi={generarEnlaceJitsi}
             />
           } />
+          <Route path="/app" element={
+            <MainApp 
+              usuario={usuario}
+              pantallaActual={pantallaActual}
+              setPantallaActual={setPantallaActual}
+              planSeleccionado={planSeleccionado}
+              setPlanSeleccionado={setPlanSeleccionado}
+              doctores={doctores}
+              doctoresEnLinea={doctoresEnLinea}
+              doctoresDesconectados={doctoresDesconectados}
+              terminoBusqueda={terminoBusqueda}
+              setTerminoBusqueda={setTerminoBusqueda}
+              pagoExitoso={pagoExitoso}
+              setPagoExitoso={setPagoExitoso}
+              handleLogin={handleLogin}
+              handleLogout={handleLogout}
+              seleccionarPlan={seleccionarPlan}
+              generarEnlaceJitsi={generarEnlaceJitsi}
+            />
+          } />
+          <Route path="/doctor/*" element={
+            <DoctorRouteGuard usuario={usuario}>
+              <DoctorDashboard 
+                usuario={usuario}
+                doctores={doctores}
+                setDoctores={setDoctores}
+                handleLogout={handleLogout}
+              />
+            </DoctorRouteGuard>
+          } />
         </Routes>
       </div>
     </Router>
