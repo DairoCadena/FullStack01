@@ -261,6 +261,7 @@ function App() {
               handleLogout={handleLogout}
               seleccionarPlan={seleccionarPlan}
               generarEnlaceJitsi={generarEnlaceJitsi}
+              handleSoyMedico={handleSoyMedico}
             />
           } />
           <Route path="/app" element={
@@ -282,6 +283,7 @@ function App() {
               handleLogout={handleLogout}
               seleccionarPlan={seleccionarPlan}
               generarEnlaceJitsi={generarEnlaceJitsi}
+              handleSoyMedico={handleSoyMedico}
             />
           } />
           <Route path="/doctor/*" element={
