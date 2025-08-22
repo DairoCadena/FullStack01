@@ -225,6 +225,19 @@ function App() {
     return `https://meet.jit.si/${salaId}`;
   };
 
+  const handleSoyMedico = () => {
+    if (!usuario) {
+      // No hay sesión, ir a /doctor/login
+      window.location.href = '/doctor/login';
+    } else if (usuario.role === 'doctor') {
+      // Es doctor, ir a /doctor
+      window.location.href = '/doctor';
+    } else {
+      // No es doctor, mostrar toast
+      toast.error('Acceso exclusivo para médicos');
+    }
+  };
+
   return (
     <Router>
       <div className="app">
