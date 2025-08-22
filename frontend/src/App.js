@@ -298,6 +298,11 @@ function App() {
               usuario={usuario}
             />
           } />
+          <Route path="/doctor/agenda" element={
+            <DoctorAgenda 
+              usuario={usuario}
+            />
+          } />
           <Route path="/admin/doctors" element={
             <AdminDoctors 
               usuario={usuario}
