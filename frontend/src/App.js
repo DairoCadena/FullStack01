@@ -839,6 +839,422 @@ function TarjetaDoctor({ doctor, generarEnlaceJitsi }) {
   );
 }
 
+// Componente de Onboarding para doctores
+function DoctorOnboarding({ usuario }) {
+  const [formData, setFormData] = useState({
+    license_number: '',
+    license_state: '',
+    specialty: '',
+    years_experience: '',
+    city: '',
+    bank_account: '',
+    accept_terms: false
+  });
+  
+  const [files, setFiles] = useState({
+    id_document: null,
+    selfie_photo: null,
+    profile_photo: null
+  });
+  
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  // Estados de México para el dropdown
+  const mexicanStates = [
+    'Aguascalientes', 'Baja California', 'Baja California Sur', 'Campeche', 'Chiapas',
+    'Chihuahua', 'Ciudad de México', 'Coahuila', 'Colima', 'Durango', 'Estado de México',
+    'Guanajuato', 'Guerrero', 'Hidalgo', 'Jalisco', 'Michoacán', 'Morelos', 'Nayarit',
+    'Nuevo León', 'Oaxaca', 'Puebla', 'Querétaro', 'Quintana Roo', 'San Luis Potosí',
+    'Sinaloa', 'Sonora', 'Tabasco', 'Tamaulipas', 'Tlaxcala', 'Veracruz', 'Yucatán', 'Zacatecas'
+  ];
+
+  const specialties = [
+    'Cardiología', 'Dermatología', 'Endocrinología', 'Gastroenterología', 'Ginecología',
+    'Medicina General', 'Neurología', 'Oftalmología', 'Ortopedia', 'Pediatría',
+    'Psiquiatría', 'Radiología', 'Urología', 'Otra'
+  ];
+
+  // Redirect if not logged in as doctor
+  if (!usuario || usuario.role !== 'doctor') {
+    return <Navigate to="/doctor/login" replace />;
+  }
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+    
+    // Clear error when user starts typing
+    if (errors[name]) {
+      setErrors(prev => ({
+        ...prev,
+        [name]: null
+      }));
+    }
+  };
+
+  const handleFileChange = (e, fileType) => {
+    const file = e.target.files[0];
+    
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+      if (!allowedTypes.includes(file.type)) {
+        setErrors(prev => ({
+          ...prev,
+          [fileType]: 'Solo se permiten archivos JPG y PNG'
+        }));
+        return;
+      }
+      
+      // Validate file size (2MB max)
+      const maxSize = 2 * 1024 * 1024;
+      if (file.size > maxSize) {
+        setErrors(prev => ({
+          ...prev,
+          [fileType]: 'El archivo debe ser menor a 2MB'
+        }));
+        return;
+      }
+      
+      setFiles(prev => ({
+        ...prev,
+        [fileType]: file
+      }));
+      
+      // Clear error
+      setErrors(prev => ({
+        ...prev,
+        [fileType]: null
+      }));
+    }
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+    
+    // Required fields validation
+    Object.keys(formData).forEach(key => {
+      if (key !== 'accept_terms' && !formData[key]) {
+        newErrors[key] = 'Este campo es obligatorio';
+      }
+    });
+    
+    if (!formData.accept_terms) {
+      newErrors.accept_terms = 'Debe aceptar los términos y condiciones';
+    }
+    
+    // Files validation
+    Object.keys(files).forEach(fileType => {
+      if (!files[fileType]) {
+        newErrors[fileType] = 'Este archivo es obligatorio';
+      }
+    });
+    
+    // Years experience validation
+    if (formData.years_experience && (isNaN(formData.years_experience) || formData.years_experience < 1)) {
+      newErrors.years_experience = 'Debe ser un número mayor a 0';
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!validateForm()) {
+      return;
+    }
+    
+    setLoading(true);
+    
+    try {
+      const formDataToSend = new FormData();
+      
+      // Add form fields
+      Object.keys(formData).forEach(key => {
+        formDataToSend.append(key, formData[key]);
+      });
+      
+      // Add user ID
+      formDataToSend.append('user_id', usuario.id);
+      
+      // Add files
+      Object.keys(files).forEach(fileType => {
+        if (files[fileType]) {
+          formDataToSend.append(fileType, files[fileType]);
+        }
+      });
+      
+      const response = await axios.post(`${API_BASE_URL}/api/doctor/onboarding`, formDataToSend, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      
+      toast.success('Onboarding completado exitosamente. Su perfil está en revisión.');
+      
+      // Redirect to dashboard after success
+      setTimeout(() => {
+        window.location.href = '/doctor';
+      }, 2000);
+      
+    } catch (error) {
+      console.error('Error en onboarding:', error);
+      const errorMessage = error.response?.data?.detail || 'Error al enviar el formulario';
+      toast.error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="mx-auto h-24 w-24 bg-blue-900 rounded-full flex items-center justify-center mb-4 overflow-hidden">
+            <img 
+              src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+              alt="DOC" 
+              className="h-16 w-auto"
+            />
+          </div>
+          <h1 className="text-3xl font-bold text-blue-900 mb-2">
+            Registro Profesional de Médicos
+          </h1>
+          <p className="text-blue-600">
+            Complete su información para verificación y activación de su cuenta profesional
+          </p>
+        </div>
+
+        {/* Form */}
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+          <CardHeader>
+            <CardTitle className="text-blue-900 text-xl">
+              Información Profesional
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* License Information */}
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <Label htmlFor="license_number" className="text-blue-900">Número de Cédula Profesional *</Label>
+                  <Input
+                    id="license_number"
+                    name="license_number"
+                    type="text"
+                    value={formData.license_number}
+                    onChange={handleInputChange}
+                    className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.license_number ? 'border-red-500' : ''}`}
+                    placeholder="Ej: 1234567"
+                  />
+                  {errors.license_number && (
+                    <p className="text-red-500 text-sm mt-1">{errors.license_number}</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label htmlFor="license_state" className="text-blue-900">Estado de Expedición *</Label>
+                  <select
+                    id="license_state"
+                    name="license_state"
+                    value={formData.license_state}
+                    onChange={handleInputChange}
+                    className={`w-full border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500 p-2 ${errors.license_state ? 'border-red-500' : ''}`}
+                  >
+                    <option value="">Seleccionar estado</option>
+                    {mexicanStates.map(state => (
+                      <option key={state} value={state}>{state}</option>
+                    ))}
+                  </select>
+                  {errors.license_state && (
+                    <p className="text-red-500 text-sm mt-1">{errors.license_state}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Specialty and Experience */}
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <Label htmlFor="specialty" className="text-blue-900">Especialidad *</Label>
+                  <select
+                    id="specialty"
+                    name="specialty"
+                    value={formData.specialty}
+                    onChange={handleInputChange}
+                    className={`w-full border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500 p-2 ${errors.specialty ? 'border-red-500' : ''}`}
+                  >
+                    <option value="">Seleccionar especialidad</option>
+                    {specialties.map(specialty => (
+                      <option key={specialty} value={specialty}>{specialty}</option>
+                    ))}
+                  </select>
+                  {errors.specialty && (
+                    <p className="text-red-500 text-sm mt-1">{errors.specialty}</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label htmlFor="years_experience" className="text-blue-900">Años de Experiencia *</Label>
+                  <Input
+                    id="years_experience"
+                    name="years_experience"
+                    type="number"
+                    min="1"
+                    value={formData.years_experience}
+                    onChange={handleInputChange}
+                    className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.years_experience ? 'border-red-500' : ''}`}
+                    placeholder="Ej: 5"
+                  />
+                  {errors.years_experience && (
+                    <p className="text-red-500 text-sm mt-1">{errors.years_experience}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* City */}
+              <div>
+                <Label htmlFor="city" className="text-blue-900">Ciudad de Práctica *</Label>
+                <Input
+                  id="city"
+                  name="city"
+                  type="text"
+                  value={formData.city}
+                  onChange={handleInputChange}
+                  className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.city ? 'border-red-500' : ''}`}
+                  placeholder="Ej: Ciudad de México"
+                />
+                {errors.city && (
+                  <p className="text-red-500 text-sm mt-1">{errors.city}</p>
+                )}
+              </div>
+
+              {/* Bank Account */}
+              <div>
+                <Label htmlFor="bank_account" className="text-blue-900">Cuenta Bancaria (CLABE) *</Label>
+                <Input
+                  id="bank_account"
+                  name="bank_account"
+                  type="text"
+                  value={formData.bank_account}
+                  onChange={handleInputChange}
+                  className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.bank_account ? 'border-red-500' : ''}`}
+                  placeholder="18 dígitos CLABE"
+                  maxLength="18"
+                />
+                {errors.bank_account && (
+                  <p className="text-red-500 text-sm mt-1">{errors.bank_account}</p>
+                )}
+              </div>
+
+              {/* File Uploads */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-blue-900">Documentos Requeridos</h3>
+                
+                {/* ID Document */}
+                <div>
+                  <Label htmlFor="id_document" className="text-blue-900">Documento de Identidad (INE/Pasaporte) *</Label>
+                  <Input
+                    id="id_document"
+                    name="id_document"
+                    type="file"
+                    accept=".jpg,.jpeg,.png"
+                    onChange={(e) => handleFileChange(e, 'id_document')}
+                    className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.id_document ? 'border-red-500' : ''}`}
+                  />
+                  {errors.id_document && (
+                    <p className="text-red-500 text-sm mt-1">{errors.id_document}</p>
+                  )}
+                </div>
+
+                {/* Selfie Photo */}
+                <div>
+                  <Label htmlFor="selfie_photo" className="text-blue-900">Foto Selfie con Documento *</Label>
+                  <Input
+                    id="selfie_photo"
+                    name="selfie_photo"
+                    type="file"
+                    accept=".jpg,.jpeg,.png"
+                    onChange={(e) => handleFileChange(e, 'selfie_photo')}
+                    className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.selfie_photo ? 'border-red-500' : ''}`}
+                  />
+                  {errors.selfie_photo && (
+                    <p className="text-red-500 text-sm mt-1">{errors.selfie_photo}</p>
+                  )}
+                </div>
+
+                {/* Profile Photo */}
+                <div>
+                  <Label htmlFor="profile_photo" className="text-blue-900">Foto de Perfil Profesional *</Label>
+                  <Input
+                    id="profile_photo"
+                    name="profile_photo"
+                    type="file"
+                    accept=".jpg,.jpeg,.png"
+                    onChange={(e) => handleFileChange(e, 'profile_photo')}
+                    className={`border-blue-200 focus:ring-2 focus:ring-blue-500 ${errors.profile_photo ? 'border-red-500' : ''}`}
+                  />
+                  {errors.profile_photo && (
+                    <p className="text-red-500 text-sm mt-1">{errors.profile_photo}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Terms and Conditions */}
+              <div className="flex items-start space-x-3">
+                <input
+                  type="checkbox"
+                  id="accept_terms"
+                  name="accept_terms"
+                  checked={formData.accept_terms}
+                  onChange={handleInputChange}
+                  className="mt-1"
+                />
+                <Label htmlFor="accept_terms" className="text-blue-900 text-sm">
+                  Acepto los términos y condiciones, políticas de privacidad y código de ética profesional de DOC MEDICAL SERVICE *
+                </Label>
+              </div>
+              {errors.accept_terms && (
+                <p className="text-red-500 text-sm">{errors.accept_terms}</p>
+              )}
+
+              {/* Submit Button */}
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3"
+              >
+                {loading ? (
+                  <div className="flex items-center justify-center">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                    Enviando...
+                  </div>
+                ) : (
+                  'Completar Registro Profesional'
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Info Footer */}
+        <div className="text-center mt-8">
+          <p className="text-sm text-blue-600">
+            Su información será verificada por nuestro equipo en un plazo de 24-48 horas.
+            Recibirá una notificación por email sobre el estado de su verificación.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Componente de Login específico para doctores
 function DoctorLogin({ handleLogin }) {
   const [datosLogin, setDatosLogin] = useState({
