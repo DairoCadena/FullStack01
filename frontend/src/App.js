@@ -1932,6 +1932,128 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
             </CardContent>
           </Card>
         )}
+
+        {/* Modal de Solicitud de Cita */}
+        <Dialog open={showAppointmentModal} onOpenChange={setShowAppointmentModal}>
+          <DialogContent className="bg-white border-blue-200 max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-blue-900 flex items-center">
+                <User className="h-6 w-6 mr-2" />
+                Nueva Solicitud de Cita
+              </DialogTitle>
+            </DialogHeader>
+            {currentAppointment && (
+              <div className="space-y-4">
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="font-medium text-blue-900">Paciente:</p>
+                      <p className="text-blue-600">
+                        {currentAppointment.patient_name.split(' ')[0]} {currentAppointment.patient_name.split(' ')[1]?.[0]}***
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-900">Idioma:</p>
+                      <p className="text-blue-600">{currentAppointment.language}</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-900">Tiempo estimado:</p>
+                      <p className="text-blue-600">{currentAppointment.estimated_duration} minutos</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-900">Hora:</p>
+                      <p className="text-blue-600">
+                        {new Date(currentAppointment.start_at).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="font-medium text-blue-900 mb-2">Motivo de la consulta:</p>
+                  <p className="text-blue-600 bg-gray-50 p-3 rounded border">
+                    {currentAppointment.reason}
+                  </p>
+                </div>
+
+                <div className="flex space-x-3 pt-4">
+                  <Button
+                    onClick={() => handleAppointmentAction(currentAppointment.id, 'accept')}
+                    className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <Check className="h-4 w-4 mr-2" />
+                    Aceptar
+                  </Button>
+                  <Button
+                    onClick={() => handleAppointmentAction(currentAppointment.id, 'reject')}
+                    variant="outline"
+                    className="flex-1 text-red-600 border-red-600 hover:bg-red-50"
+                  >
+                    Rechazar
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal de Historial del Paciente */}
+        <Dialog open={showPatientHistory} onOpenChange={setShowPatientHistory}>
+          <DialogContent className="bg-white border-blue-200 max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-blue-900 flex items-center">
+                <FileText className="h-6 w-6 mr-2" />
+                Historial del Paciente
+              </DialogTitle>
+            </DialogHeader>
+            {patientHistory && (
+              <div className="space-y-4">
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <h3 className="font-semibold text-blue-900 mb-2">Información del Paciente</h3>
+                  <p className="text-blue-600">
+                    <strong>Nombre:</strong> {patientHistory.patient_name}
+                  </p>
+                  <p className="text-blue-600">
+                    <strong>Email:</strong> {patientHistory.patient_email}
+                  </p>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-blue-900 mb-4">Citas Anteriores</h3>
+                  {patientHistory.appointments.length > 0 ? (
+                    <div className="space-y-3">
+                      {patientHistory.appointments.map((apt) => (
+                        <div key={apt.id} className="border border-gray-200 p-3 rounded-lg">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="font-medium text-blue-900">{apt.reason}</p>
+                              <p className="text-sm text-blue-600">
+                                {new Date(apt.date).toLocaleDateString()} • {apt.duration} min
+                              </p>
+                            </div>
+                            <Badge 
+                              className={`${
+                                apt.status === 'done' 
+                                  ? 'bg-green-100 text-green-700' 
+                                  : 'bg-gray-100 text-gray-700'
+                              }`}
+                            >
+                              {apt.status === 'done' ? 'Completada' : 'Cancelada'}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-500 text-center py-4">
+                      No hay citas anteriores registradas
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
