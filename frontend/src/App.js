@@ -26,6 +26,7 @@ import {
   Stethoscope
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Toaster } from './components/ui/sonner';
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
