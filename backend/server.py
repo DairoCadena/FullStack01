@@ -138,6 +138,41 @@ class PaymentTransaction(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
+class DoctorStatusUpdate(BaseModel):
+    is_online: bool
+
+class DoctorOnboarding(BaseModel):
+    license_number: str
+    license_state: str
+    specialty: str
+    years_experience: int
+    city: str
+    bank_account: str
+    accept_terms: bool = Field(..., description="Must accept terms and conditions")
+
+class DoctorProfile(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    license_number: str
+    license_state: str
+    specialty: str
+    years_experience: int
+    city: str
+    available: bool = False
+    verification_status: str = Field(default="pending", pattern="^(pending|approved|rejected)$")
+    last_online_at: Optional[datetime] = None
+    rating: float = 5.0
+    profile_photo_url: Optional[str] = None
+    id_document_url: Optional[str] = None
+    selfie_photo_url: Optional[str] = None
+    bank_account: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class VerificationUpdate(BaseModel):
+    verification_status: str = Field(..., pattern="^(pending|approved|rejected)$")
+    admin_notes: Optional[str] = None
+
 # Sample data initialization
 async def initialize_sample_data():
     try:
