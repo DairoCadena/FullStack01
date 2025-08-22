@@ -119,6 +119,16 @@ async def get_medical_record(appointment_id: str):
     record = await db.medical_records.find_one({"appointment_id": appointment_id})
     if not record:
         return {"message": "No medical record found", "appointment_id": appointment_id}
+    
+    # Remove MongoDB _id field and convert datetime to string
+    if '_id' in record:
+        del record['_id']
+    
+    # Convert datetime objects to ISO strings
+    for field in ['created_at', 'updated_at']:
+        if field in record and isinstance(record[field], datetime):
+            record[field] = record[field].isoformat()
+    
     return record
 
 @api_router.post("/medical-records/{appointment_id}")
@@ -142,18 +152,35 @@ async def create_or_update_medical_record(appointment_id: str, record_data: Medi
             {"$set": update_data}
         )
         updated_record = await db.medical_records.find_one({"appointment_id": appointment_id})
+        # Clean the response
+        if '_id' in updated_record:
+            del updated_record['_id']
+        for field in ['created_at', 'updated_at']:
+            if field in updated_record and isinstance(updated_record[field], datetime):
+                updated_record[field] = updated_record[field].isoformat()
         return updated_record
     else:
         # Create new record
-        # TODO: Get doctor_id from auth context
         record_dict = record_data.dict()
-        medical_record = MedicalRecord(
-            appointment_id=appointment_id,
-            created_by=appointment.get("doctor_id", "unknown"),  # Fallback until auth is integrated
+        current_time = datetime.utcnow()
+        
+        medical_record_data = {
+            "id": str(uuid.uuid4()),
+            "appointment_id": appointment_id,
+            "created_by": appointment.get("doctor_id", "unknown"),
+            "created_at": current_time,
+            "updated_at": current_time,
             **record_dict
-        )
-        await db.medical_records.insert_one(medical_record.dict())
-        return medical_record.dict()
+        }
+        
+        await db.medical_records.insert_one(medical_record_data)
+        
+        # Return clean response
+        response_data = medical_record_data.copy()
+        response_data["created_at"] = response_data["created_at"].isoformat()
+        response_data["updated_at"] = response_data["updated_at"].isoformat()
+        
+        return response_data
 
 @api_router.post("/prescriptions/generate")
 async def generate_prescription(prescription_data: PrescriptionCreate):
