@@ -293,6 +293,16 @@ function App() {
               handleLogin={handleLogin}
             />
           } />
+          <Route path="/doctor/onboarding" element={
+            <DoctorOnboarding 
+              usuario={usuario}
+            />
+          } />
+          <Route path="/admin/doctors" element={
+            <AdminDoctors 
+              usuario={usuario}
+            />
+          } />
           <Route path="/doctor/*" element={
             <DoctorRouteGuard usuario={usuario}>
               <DoctorDashboard 
