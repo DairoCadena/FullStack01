@@ -95,6 +95,123 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
+# Medical Records endpoints - incremental addition
+@api_router.get("/appointments/{appointment_id}")
+async def get_appointment(appointment_id: str):
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    return appointment
+
+@api_router.get("/medical-records/{appointment_id}")
+async def get_medical_record(appointment_id: str):
+    # TODO: Add proper auth check - only doctor assigned + patient + admin
+    record = await db.medical_records.find_one({"appointment_id": appointment_id})
+    if not record:
+        return {"message": "No medical record found", "appointment_id": appointment_id}
+    return record
+
+@api_router.post("/medical-records/{appointment_id}")
+async def create_or_update_medical_record(appointment_id: str, record_data: MedicalRecordCreate):
+    # TODO: Add proper auth check - only assigned doctor can create/edit
+    
+    # Check if appointment exists
+    appointment = await db.appointments.find_one({"id": appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Check if record already exists
+    existing_record = await db.medical_records.find_one({"appointment_id": appointment_id})
+    
+    if existing_record:
+        # Update existing record
+        update_data = record_data.dict()
+        update_data["updated_at"] = datetime.utcnow()
+        await db.medical_records.update_one(
+            {"appointment_id": appointment_id},
+            {"$set": update_data}
+        )
+        updated_record = await db.medical_records.find_one({"appointment_id": appointment_id})
+        return updated_record
+    else:
+        # Create new record
+        # TODO: Get doctor_id from auth context
+        record_dict = record_data.dict()
+        medical_record = MedicalRecord(
+            appointment_id=appointment_id,
+            created_by=appointment.get("doctor_id", "unknown"),  # Fallback until auth is integrated
+            **record_dict
+        )
+        await db.medical_records.insert_one(medical_record.dict())
+        return medical_record.dict()
+
+@api_router.post("/prescriptions/generate")
+async def generate_prescription(prescription_data: PrescriptionCreate):
+    # TODO: Add proper auth check - only assigned doctor
+    
+    # Check if appointment exists
+    appointment = await db.appointments.find_one({"id": prescription_data.appointment_id})
+    if not appointment:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Get environment variables for ERX API
+    erx_api_url = os.environ.get('ERX_API_URL', 'https://sandbox.example-erx.local/mock')
+    erx_api_key = os.environ.get('ERX_API_KEY', 'TEST_KEY_ONLY_FOR_DEV')
+    
+    try:
+        # Mock API call to external prescription service
+        headers = {
+            "Authorization": f"Bearer {erx_api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        # Mock payload
+        payload = {
+            "appointment_id": prescription_data.appointment_id,
+            "prescription_data": prescription_data.prescription_data
+        }
+        
+        # Since it's a mock, we'll simulate the response
+        # In real implementation, you would do: response = requests.post(erx_api_url, json=payload, headers=headers)
+        mock_response = {
+            "erx_id": f"ERX-{uuid.uuid4().hex[:8].upper()}",
+            "pdf_url": f"https://mock-storage.example.com/prescriptions/{uuid.uuid4().hex}.pdf",
+            "status": "generated"
+        }
+        
+        # Save prescription to database
+        prescription = Prescription(
+            appointment_id=prescription_data.appointment_id,
+            erx_id=mock_response["erx_id"],
+            pdf_url=mock_response["pdf_url"]
+        )
+        
+        await db.prescriptions.insert_one(prescription.dict())
+        
+        return {
+            "success": True,
+            "prescription": prescription.dict(),
+            "message": "Prescription generated successfully"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error generating prescription: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to generate prescription")
+
+@api_router.post("/prescriptions/{prescription_id}/send")
+async def send_prescription(prescription_id: str, method: str = "email"):
+    # TODO: Add proper auth check
+    prescription = await db.prescriptions.find_one({"id": prescription_id})
+    if not prescription:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+    
+    # Mock sending logic
+    return {
+        "success": True,
+        "message": f"Prescription sent via {method}",
+        "prescription_id": prescription_id
+    }
+
 # Include the router in the main app
 app.include_router(api_router)
 
