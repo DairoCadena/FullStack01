@@ -101,6 +101,16 @@ async def get_appointment(appointment_id: str):
     appointment = await db.appointments.find_one({"id": appointment_id})
     if not appointment:
         raise HTTPException(status_code=404, detail="Appointment not found")
+    
+    # Remove MongoDB _id field and convert datetime to string
+    if '_id' in appointment:
+        del appointment['_id']
+    
+    # Convert datetime objects to ISO strings
+    for field in ['start_at', 'end_at', 'created_at']:
+        if field in appointment and isinstance(appointment[field], datetime):
+            appointment[field] = appointment[field].isoformat()
+    
     return appointment
 
 @api_router.get("/medical-records/{appointment_id}")
