@@ -317,7 +317,8 @@ function MainApp({
   handleLogin, 
   handleLogout,
   seleccionarPlan,
-  generarEnlaceJitsi
+  generarEnlaceJitsi,
+  handleSoyMedico
 }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
