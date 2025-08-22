@@ -847,8 +847,12 @@ function DoctorLogin({ handleLogin }) {
         nombre: `Dr. ${datosLogin.email.split('@')[0]}` // Crear nombre de doctor automático
       });
       
-      // Si el login es exitoso, redirigir al panel de doctor
-      window.location.href = '/doctor';
+      // Esperar un momento para que se actualice el estado
+      setTimeout(() => {
+        // Si el login es exitoso, redirigir al panel de doctor
+        window.location.href = '/doctor';
+      }, 500);
+      
     } catch (error) {
       console.error('Error en login de doctor:', error);
       toast.error('Error al iniciar sesión como doctor');
