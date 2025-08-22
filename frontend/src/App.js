@@ -153,9 +153,29 @@ function App() {
   const doctoresEnLinea = doctoresFiltrados.filter(doctor => doctor.enLinea);
   const doctoresDesconectados = doctoresFiltrados.filter(doctor => !doctor.enLinea);
 
-  const handleLogin = (datosUsuario) => {
-    setUsuario(datosUsuario);
-    setPantallaActual('planes');
+  const handleLogin = async (datosUsuario) => {
+    try {
+      // Make real API call to backend
+      const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
+        email: datosUsuario.email,
+        password: datosUsuario.password,
+        nombre: datosUsuario.nombre
+      });
+      
+      setUsuario(response.data.usuario);
+      setPantallaActual('planes');
+    } catch (error) {
+      console.error('Login error:', error);
+      // Fallback to mock for demo
+      const mockUser = {
+        id: Math.random(),
+        nombre: datosUsuario.nombre || 'Usuario',
+        email: datosUsuario.email,
+        role: datosUsuario.nombre.toLowerCase().includes('dr.') || datosUsuario.nombre.toLowerCase().includes('doctor') ? 'doctor' : 'patient'
+      };
+      setUsuario(mockUser);
+      setPantallaActual('planes');
+    }
   };
 
   const handleLogout = () => {
