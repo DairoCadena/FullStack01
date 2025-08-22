@@ -1672,4 +1672,254 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
   );
 }
 
+// Componente de administración para doctores
+function AdminDoctors({ usuario }) {
+  const [doctors, setDoctors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(null);
+
+  // Redirect if not admin
+  if (!usuario || usuario.role !== 'admin') {
+    return <Navigate to="/app" replace />;
+  }
+
+  useEffect(() => {
+    fetchDoctors();
+  }, []);
+
+  const fetchDoctors = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/admin/doctors`);
+      setDoctors(response.data);
+    } catch (error) {
+      console.error('Error fetching doctors:', error);
+      toast.error('Error al cargar doctores');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateVerificationStatus = async (doctorId, status) => {
+    setUpdating(doctorId);
+    
+    try {
+      await axios.put(`${API_BASE_URL}/api/admin/doctors/${doctorId}/verification`, {
+        verification_status: status
+      });
+      
+      // Update local state
+      setDoctors(prev => prev.map(doctor => 
+        doctor.id === doctorId 
+          ? { ...doctor, verification_status: status }
+          : doctor
+      ));
+      
+      toast.success(`Doctor ${status === 'approved' ? 'aprobado' : 'rechazado'} exitosamente`);
+      
+    } catch (error) {
+      console.error('Error updating verification:', error);
+      toast.error('Error al actualizar verificación');
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-blue-600">Cargando doctores...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100">
+      {/* Navigation Header */}
+      <nav className="bg-white/90 backdrop-blur-md border-b border-blue-100 sticky top-0 z-50 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-3">
+              <img 
+                src="https://customer-assets.emergentagent.com/job_docflix/artifacts/237vo3vb_file_0000000017e861f795c3385995927028.png" 
+                alt="DOC" 
+                className="h-10 w-auto"
+              />
+              <h1 className="text-2xl font-bold text-blue-900 tracking-tight">
+                MEDICAL SERVICE - ADMIN
+              </h1>
+            </div>
+            
+            <div className="flex items-center space-x-4">
+              <span className="text-blue-900 font-medium">
+                {usuario.nombre} (Admin)
+              </span>
+              <Button 
+                onClick={() => window.location.href = '/'}
+                variant="ghost" 
+                className="text-blue-900 hover:bg-blue-50"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Volver
+              </Button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Admin Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold text-blue-900 mb-2">
+            Administración de Doctores
+          </h2>
+          <p className="text-blue-600">
+            Gestione la verificación y aprobación de doctores registrados
+          </p>
+        </div>
+
+        {/* Statistics */}
+        <div className="grid md:grid-cols-3 gap-6 mb-8">
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader>
+              <CardTitle className="text-blue-900 text-lg">Total Doctores</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-3xl font-bold text-blue-600">{doctors.length}</p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader>
+              <CardTitle className="text-blue-900 text-lg">Pendientes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-3xl font-bold text-yellow-600">
+                {doctors.filter(d => d.verification_status === 'pending').length}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+            <CardHeader>
+              <CardTitle className="text-blue-900 text-lg">Aprobados</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-3xl font-bold text-green-600">
+                {doctors.filter(d => d.verification_status === 'approved').length}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Doctors Table */}
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+          <CardHeader>
+            <CardTitle className="text-blue-900 text-xl">Lista de Doctores</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-blue-200">
+                <thead className="bg-blue-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Doctor
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Especialidad
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Ciudad
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Estado
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Registro
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-blue-900 uppercase tracking-wider">
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-blue-100">
+                  {doctors.map((doctor) => (
+                    <tr key={doctor.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div>
+                          <div className="text-sm font-medium text-blue-900">
+                            {doctor.user_name}
+                          </div>
+                          <div className="text-sm text-blue-500">
+                            {doctor.user_email}
+                          </div>
+                          <div className="text-xs text-blue-400">
+                            Cédula: {doctor.license_number}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-blue-900">{doctor.specialty}</div>
+                        <div className="text-sm text-blue-500">{doctor.years_experience} años exp.</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-blue-900">{doctor.city}</div>
+                        <div className="text-sm text-blue-500">{doctor.license_state}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge 
+                          className={`${
+                            doctor.verification_status === 'approved'
+                              ? 'bg-green-100 text-green-800 border-green-200'
+                              : doctor.verification_status === 'pending'
+                              ? 'bg-yellow-100 text-yellow-800 border-yellow-200'
+                              : 'bg-red-100 text-red-800 border-red-200'
+                          }`}
+                        >
+                          {doctor.verification_status === 'approved' && 'Aprobado'}
+                          {doctor.verification_status === 'pending' && 'Pendiente'}
+                          {doctor.verification_status === 'rejected' && 'Rechazado'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-blue-500">
+                        {new Date(doctor.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div className="flex space-x-2">
+                          <Button
+                            onClick={() => updateVerificationStatus(doctor.id, 'approved')}
+                            disabled={updating === doctor.id || doctor.verification_status === 'approved'}
+                            className="bg-green-600 hover:bg-green-700 text-white px-3 py-1 text-xs"
+                          >
+                            {updating === doctor.id ? '...' : 'Aprobar'}
+                          </Button>
+                          <Button
+                            onClick={() => updateVerificationStatus(doctor.id, 'rejected')}
+                            disabled={updating === doctor.id || doctor.verification_status === 'rejected'}
+                            className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 text-xs"
+                          >
+                            {updating === doctor.id ? '...' : 'Rechazar'}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {doctors.length === 0 && (
+                <div className="text-center py-8">
+                  <p className="text-blue-500">No hay doctores registrados.</p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 export default App;
