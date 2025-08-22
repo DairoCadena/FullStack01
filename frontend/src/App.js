@@ -28,6 +28,34 @@ import {
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
+// Componente de guarda para rutas de doctor
+function DoctorRouteGuard({ children, user }) {
+  const navigate = useNavigate();
+  
+  useEffect(() => {
+    if (!user || user.role !== 'doctor') {
+      navigate('/app');
+    }
+  }, [user, navigate]);
+  
+  if (!user || user.role !== 'doctor') {
+    return null;
+  }
+  
+  return children;
+}
+
+// Wrapper component para usar navigate dentro del Router
+function AppWithRouter() {
+  return (
+    <Router>
+      <AppContent />
+    </Router>
+  );
+}
+
+function AppContent() {
+
 // Planes de suscripción
 const PLANES = {
   basico: {
