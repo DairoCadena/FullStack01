@@ -242,6 +242,7 @@ function App() {
   return (
     <Router>
       <div className="app">
+        <Toaster position="top-center" />
         <Routes>
           <Route path="/" element={
             <MainApp 
