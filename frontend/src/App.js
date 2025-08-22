@@ -2062,6 +2062,135 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
   );
 }
 
+// Componente de prueba para crear citas
+function TestAppointmentCreator() {
+  const [formData, setFormData] = useState({
+    patient_name: '',
+    reason: '',
+    language: 'Español',
+    estimated_duration: 30
+  });
+  const [creating, setCreating] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+
+    try {
+      const formDataToSend = new FormData();
+      Object.keys(formData).forEach(key => {
+        formDataToSend.append(key, formData[key]);
+      });
+
+      const response = await axios.post(`${API_BASE_URL}/api/appointments/create`, formDataToSend, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      toast.success('Cita creada exitosamente y asignada a doctor disponible');
+      
+      // Reset form
+      setFormData({
+        patient_name: '',
+        reason: '',
+        language: 'Español',
+        estimated_duration: 30
+      });
+
+    } catch (error) {
+      console.error('Error creating appointment:', error);
+      toast.error(error.response?.data?.detail || 'Error creando la cita');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 py-12 px-4">
+      <div className="max-w-md mx-auto">
+        <Card className="bg-white/90 backdrop-blur-sm border-blue-200">
+          <CardHeader>
+            <CardTitle className="text-blue-900 text-center">
+              Crear Cita de Prueba
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="patient_name">Nombre del Paciente</Label>
+                <Input
+                  id="patient_name"
+                  value={formData.patient_name}
+                  onChange={(e) => setFormData({...formData, patient_name: e.target.value})}
+                  placeholder="Juan Pérez García"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="reason">Motivo de la Consulta</Label>
+                <textarea
+                  id="reason"
+                  value={formData.reason}
+                  onChange={(e) => setFormData({...formData, reason: e.target.value})}
+                  placeholder="Dolor de cabeza persistente desde hace 3 días..."
+                  className="w-full p-2 border border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500"
+                  rows="3"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="language">Idioma</Label>
+                <select
+                  id="language"
+                  value={formData.language}
+                  onChange={(e) => setFormData({...formData, language: e.target.value})}
+                  className="w-full p-2 border border-blue-200 rounded-md focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="Español">Español</option>
+                  <option value="English">English</option>
+                </select>
+              </div>
+
+              <div>
+                <Label htmlFor="estimated_duration">Duración Estimada (minutos)</Label>
+                <Input
+                  id="estimated_duration"
+                  type="number"
+                  value={formData.estimated_duration}
+                  onChange={(e) => setFormData({...formData, estimated_duration: parseInt(e.target.value)})}
+                  min="15"
+                  max="60"
+                  required
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={creating}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                {creating ? 'Creando...' : 'Crear Cita'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <div className="mt-6 text-center">
+          <p className="text-sm text-blue-600">
+            Esta página es solo para pruebas. La cita se asignará automáticamente al primer doctor disponible.
+          </p>
+          <a href="/doctor/login" className="text-blue-700 underline">
+            Ir al login de doctores
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Componente de administración para doctores
 function AdminDoctors({ usuario }) {
   const [doctors, setDoctors] = useState([]);
