@@ -191,6 +191,19 @@ class AppointmentAction(BaseModel):
     action: str = Field(..., pattern="^(accept|reject)$")
     doctor_id: str
 
+class DoctorBlock(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    doctor_id: str
+    start_at: datetime
+    end_at: datetime
+    reason: str = "Horario bloqueado"
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class BlockHorario(BaseModel):
+    start_at: datetime
+    end_at: datetime
+    reason: str = "Horario bloqueado"
+
 # Sample data initialization
 async def initialize_sample_data():
     try:
