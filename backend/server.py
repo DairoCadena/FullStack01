@@ -651,6 +651,55 @@ async def get_doctor_profile(user_id: str):
             detail=f"Error obteniendo perfil: {str(e)}"
         )
 
+@app.patch("/api/doctor/status")
+async def toggle_doctor_status(user_id: str = Form(...)):
+    """Toggle doctor availability status"""
+    try:
+        doctor_profile = await database.doctor_profiles.find_one({"user_id": user_id})
+        
+        if not doctor_profile:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Perfil de doctor no encontrado"
+            )
+        
+        if doctor_profile["verification_status"] != "approved":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo doctores verificados pueden cambiar su disponibilidad"
+            )
+        
+        # Toggle availability status
+        new_availability = not doctor_profile["available"]
+        
+        update_data = {
+            "available": new_availability,
+            "updated_at": datetime.utcnow()
+        }
+        
+        # Set last_online_at when going online
+        if new_availability:
+            update_data["last_online_at"] = datetime.utcnow()
+        
+        await database.doctor_profiles.update_one(
+            {"user_id": user_id},
+            {"$set": update_data}
+        )
+        
+        return {
+            "message": f"Estado cambiado a {'Disponible' if new_availability else 'No Disponible'}",
+            "available": new_availability,
+            "last_online_at": update_data.get("last_online_at")
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error al cambiar estado: {str(e)}"
+        )
+
 @app.put("/api/doctor/availability/{user_id}")
 async def update_doctor_availability(user_id: str, status_update: DoctorStatusUpdate):
     """Update doctor availability (only if approved)"""
