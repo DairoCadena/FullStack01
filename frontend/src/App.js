@@ -303,6 +303,9 @@ function App() {
               usuario={usuario}
             />
           } />
+          <Route path="/test/appointment" element={
+            <TestAppointmentCreator />
+          } />
           <Route path="/doctor/*" element={
             <DoctorRouteGuard usuario={usuario}>
               <DoctorDashboard 
