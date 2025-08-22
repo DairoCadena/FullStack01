@@ -97,6 +97,7 @@ class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     nombre: str
     email: str
+    role: str = Field(default="patient", pattern="^(patient|doctor|admin)$")
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class Doctor(BaseModel):
