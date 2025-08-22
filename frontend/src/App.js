@@ -1389,6 +1389,12 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
+  const [pendingAppointments, setPendingAppointments] = useState([]);
+  const [acceptedAppointments, setAcceptedAppointments] = useState([]);
+  const [showAppointmentModal, setShowAppointmentModal] = useState(false);
+  const [currentAppointment, setCurrentAppointment] = useState(null);
+  const [patientHistory, setPatientHistory] = useState(null);
+  const [showPatientHistory, setShowPatientHistory] = useState(false);
 
   useEffect(() => {
     const fetchDoctorProfile = async () => {
@@ -1410,6 +1416,56 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
       fetchDoctorProfile();
     }
   }, [usuario]);
+
+  // Poll for pending appointments when doctor is available
+  useEffect(() => {
+    let intervalId;
+    
+    if (doctorProfile?.available && doctorProfile?.verification_status === 'approved') {
+      const pollPendingAppointments = async () => {
+        try {
+          const response = await axios.get(`${API_BASE_URL}/api/doctor/appointments/pending/${usuario.id}`);
+          const newPending = response.data;
+          
+          // Show modal for new appointments
+          if (newPending.length > 0 && !showAppointmentModal) {
+            setCurrentAppointment(newPending[0]); // Show first pending
+            setShowAppointmentModal(true);
+          }
+          
+          setPendingAppointments(newPending);
+        } catch (error) {
+          console.error('Error fetching pending appointments:', error);
+        }
+      };
+
+      // Poll every 5 seconds when available
+      intervalId = setInterval(pollPendingAppointments, 5000);
+      pollPendingAppointments(); // Initial call
+    }
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+    };
+  }, [doctorProfile?.available, showAppointmentModal, usuario.id]);
+
+  // Fetch accepted appointments
+  useEffect(() => {
+    const fetchAcceptedAppointments = async () => {
+      if (doctorProfile?.verification_status === 'approved') {
+        try {
+          const response = await axios.get(`${API_BASE_URL}/api/doctor/appointments/accepted/${usuario.id}`);
+          setAcceptedAppointments(response.data);
+        } catch (error) {
+          console.error('Error fetching accepted appointments:', error);
+        }
+      }
+    };
+
+    fetchAcceptedAppointments();
+  }, [doctorProfile, usuario.id]);
 
   const toggleDoctorStatus = async () => {
     if (!doctorProfile || doctorProfile.verification_status !== 'approved') {
@@ -1444,6 +1500,48 @@ function DoctorDashboard({ usuario, doctores, setDoctores, handleLogout }) {
     } finally {
       setToggling(false);
     }
+  };
+
+  const handleAppointmentAction = async (appointmentId, action) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/doctor/appointments/${appointmentId}/action`, {
+        action: action,
+        doctor_id: usuario.id
+      });
+
+      if (action === 'accept') {
+        toast.success('Cita aceptada exitosamente');
+        // Refresh accepted appointments
+        const acceptedResponse = await axios.get(`${API_BASE_URL}/api/doctor/appointments/accepted/${usuario.id}`);
+        setAcceptedAppointments(acceptedResponse.data);
+      } else {
+        toast.success('Cita rechazada');
+      }
+
+      // Close modal and clear current appointment
+      setShowAppointmentModal(false);
+      setCurrentAppointment(null);
+
+    } catch (error) {
+      console.error('Error handling appointment:', error);
+      toast.error(error.response?.data?.detail || 'Error procesando la cita');
+    }
+  };
+
+  const handleShowPatientHistory = async (patientId) => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/patient/history/${patientId}`);
+      setPatientHistory(response.data);
+      setShowPatientHistory(true);
+    } catch (error) {
+      console.error('Error fetching patient history:', error);
+      toast.error('Error cargando historial del paciente');
+    }
+  };
+
+  const startVideoCall = (jitsiRoom) => {
+    const videoUrl = `https://meet.jit.si/${jitsiRoom}`;
+    window.open(videoUrl, '_blank');
   };
 
   if (loading) {
