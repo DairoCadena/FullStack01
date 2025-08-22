@@ -6,9 +6,12 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime
+from fastapi import HTTPException, UploadFile, File
+import requests
+import json
 
 
 ROOT_DIR = Path(__file__).parent
